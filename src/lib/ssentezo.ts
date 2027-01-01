@@ -146,18 +146,32 @@ export interface SsentezoDiagnosticsResult {
 export async function fetchSsentezoDiagnostics(
   unlockToken?: string | null,
 ): Promise<SsentezoDiagnosticsResult> {
+  if (isStaticFrontendOnly()) {
+    throw new Error(
+      'This site is running in GitHub Pages static mode with no backend API URL (VITE_API_BASE_URL) configured. Open your published AI Studio app URL to run the live Ssentezo connection test, or set VITE_API_BASE_URL in GitHub Actions Variables.',
+    );
+  }
   const headers = await getBearerHeaders();
   if (unlockToken) headers['X-Admin-Unlock'] = unlockToken;
   const resp = await fetch(apiUrl('/api/ssentezo/diagnostics'), {
     method: 'GET',
     headers,
   });
-  const data = (await resp.json().catch(() => ({}))) as Partial<SsentezoDiagnosticsResult> & {
+  const contentType = resp.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = (isJson ? await resp.json().catch(() => ({})) : {}) as Partial<SsentezoDiagnosticsResult> & {
     error?: string;
     passcodeRequired?: boolean;
   };
   if (!resp.ok) {
-    throw new Error(data.error || 'Could not run Ssentezo diagnostics.');
+    if (data.error) {
+      throw new Error(data.error);
+    }
+    throw new Error(
+      `Could not reach the Ssentezo diagnostics endpoint (HTTP ${resp.status}${
+        isJson ? '' : ' — received non-JSON response'
+      }). Make sure you are testing from your backend server URL or that VITE_API_BASE_URL is configured.`,
+    );
   }
   return {
     configured: Boolean(data.configured),

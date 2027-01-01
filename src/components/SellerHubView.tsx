@@ -59,12 +59,6 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sendSellerAlertEmail, sendSubscriptionEmailEvent } from '../lib/emailClient';
 import { matchIncomingMomo } from '../lib/momoSync';
 import {
-  checkPesapalStatus,
-  fetchPesapalConfig,
-  submitPesapalOrder,
-  type PesapalConfig,
-} from '../lib/pesapal';
-import {
   checkSsentezoStatus,
   fetchSsentezoConfig,
   initiateSsentezoDeposit,
@@ -196,15 +190,8 @@ export function SellerHubView({
 
   // Subscription request state
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>('weekly');
-  const [payChannel, setPayChannel] = useState<'manual' | 'voucher' | 'ssentezo' | 'pesapal'>('manual');
+  const [payChannel, setPayChannel] = useState<'ssentezo' | 'manual' | 'voucher'>('manual');
   const [momoRefreshing, setMomoRefreshing] = useState(false);
-  const [pesapalCfg, setPesapalCfg] = useState<PesapalConfig | null>(null);
-  const [pesapalPhone, setPesapalPhone] = useState(verification?.phone || '');
-  const [pesapalTrackingId, setPesapalTrackingId] = useState<string | null>(null);
-  const [pesapalMerchantRef, setPesapalMerchantRef] = useState<string | null>(null);
-  const [pesapalRedirectUrl, setPesapalRedirectUrl] = useState<string | null>(null);
-  const [pesapalStatus, setPesapalStatus] = useState<'IDLE' | 'PENDING' | 'SUCCEEDED' | 'FAILED'>('IDLE');
-  const [pesapalSavedId, setPesapalSavedId] = useState<string | null>(null);
   const [voucherCode, setVoucherCode] = useState('');
   const [voucherBusy, setVoucherBusy] = useState(false);
   const [ssentezoReady, setSsentezoReady] = useState<boolean | null>(null);
@@ -222,11 +209,12 @@ export function SellerHubView({
 
   useEffect(() => {
     let alive = true;
-    void fetchPesapalConfig().then((cfg) => {
-      if (alive) setPesapalCfg(cfg);
-    });
     void fetchSsentezoConfig().then((cfg) => {
-      if (alive) setSsentezoReady(cfg.configured);
+      if (!alive) return;
+      setSsentezoReady(cfg.configured);
+      if (cfg.configured) {
+        setPayChannel('ssentezo');
+      }
     });
     return () => {
       alive = false;
@@ -316,135 +304,6 @@ export function SellerHubView({
       }
     } catch (error) {
       setSubError(error instanceof Error ? error.message : 'Could not initiate Ssentezo payment.');
-    } finally {
-      setSubSubmitting(false);
-    }
-  };
-
-  const verifyPesapalOrder = async (
-    trackingId: string,
-    planId: SubscriptionPlan,
-    phone: string,
-  ) => {
-    try {
-      const result = await checkPesapalStatus(trackingId);
-      setSubError('');
-      setPesapalStatus(result.status);
-      if (result.verified && pesapalSavedId !== trackingId) {
-        setPesapalSavedId(trackingId);
-        const planMeta = SUBSCRIPTION_PLAN_MAP[planId];
-        const rawRef = result.confirmationCode
-          ? `PESAPAL-${result.confirmationCode}`
-          : result.merchantReference || `PESAPAL-${trackingId.slice(0, 12)}`;
-        const cleanRef = rawRef.replace(/[^A-Za-z0-9_\-\s]/g, '').slice(0, 60) || 'PESAPAL-PAID';
-        const pmLower = result.paymentMethod.toLowerCase();
-        const inferredMethod: PayoutMethod = pmLower.includes('mtn')
-          ? 'mtn_momo'
-          : pmLower.includes('airtel')
-          ? 'airtel_money'
-          : 'airtel_money';
-        await addDoc(collection(db, 'subscriptions'), {
-          ownerId: profile.ownerId,
-          sellerShopName: profile.shopName,
-          plan: planMeta.id,
-          amountUgx: planMeta.amountUgx,
-          durationDays: planMeta.durationDays,
-          paymentMethod: inferredMethod,
-          payerPhone: phone.trim().slice(0, 20),
-          paymentRef: cleanRef,
-          status: 'pending',
-          reviewNote: '',
-          expiresAtMs: 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        setPesapalRedirectUrl(null);
-        setSubNotice(
-          `Pesapal confirmed ${formatUgx(planMeta.amountUgx)} (Ref: ${cleanRef}). Recorded for final activation.`,
-        );
-        void sendSubscriptionEmailEvent({
-          event: 'payment_confirmed',
-          shopName: profile.shopName,
-          plan: planMeta.id,
-          paymentRef: cleanRef,
-        }).catch(() => {});
-        onSubscriptionsChanged();
-      } else if (result.status === 'FAILED') {
-        setSubError(
-          `Pesapal payment was ${result.paymentStatusDescription || 'declined or cancelled'}. Please try again.`,
-        );
-      }
-    } catch (error) {
-      setSubError(error instanceof Error ? error.message : 'Unable to check Pesapal status.');
-    }
-  };
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const trackingId = params.get('OrderTrackingId') || params.get('orderTrackingId');
-    if (params.get('pesapal_callback') === '1' && trackingId) {
-      setTab('subscription');
-      setPayChannel('pesapal');
-      setPesapalTrackingId(trackingId);
-      setPesapalStatus('PENDING');
-      void verifyPesapalOrder(trackingId, selectedPlan, pesapalPhone);
-      params.delete('pesapal_callback');
-      params.delete('OrderTrackingId');
-      params.delete('orderTrackingId');
-      params.delete('OrderMerchantReference');
-      const cleanQuery = params.toString();
-      window.history.replaceState(
-        {},
-        '',
-        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`,
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (!pesapalTrackingId || pesapalStatus !== 'PENDING') return;
-    let attempts = 0;
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      if (attempts > 60) {
-        window.clearInterval(timer);
-        setSubNotice(
-          'Still waiting for Pesapal confirmation. If you already completed payment, tap "Check status" below.',
-        );
-        return;
-      }
-      void verifyPesapalOrder(pesapalTrackingId, selectedPlan, pesapalPhone);
-    }, 4000);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pesapalTrackingId, pesapalStatus, selectedPlan, pesapalPhone]);
-
-  const handleStartPesapal = async (e: FormEvent) => {
-    e.preventDefault();
-    setSubError('');
-    setSubNotice('');
-    setPesapalStatus('IDLE');
-    setPesapalTrackingId(null);
-    setPesapalMerchantRef(null);
-    setPesapalRedirectUrl(null);
-    setSubSubmitting(true);
-
-    try {
-      const res = await submitPesapalOrder({
-        plan: selectedPlan,
-        phone: pesapalPhone.trim(),
-        sellerShopName: profile.shopName,
-      });
-      setPesapalTrackingId(res.orderTrackingId);
-      setPesapalMerchantRef(res.merchantReference);
-      setPesapalRedirectUrl(res.redirectUrl);
-      setPesapalStatus('PENDING');
-      setSubNotice(
-        'Complete payment inside the Pesapal checkout below (MTN MoMo, Airtel Money, or card). We verify automatically.',
-      );
-    } catch (error) {
-      setSubError(error instanceof Error ? error.message : 'Could not start Pesapal checkout.');
     } finally {
       setSubSubmitting(false);
     }
@@ -1495,10 +1354,29 @@ export function SellerHubView({
                   {formatUgx(SUBSCRIPTION_PLAN_MAP[selectedPlan].amountUgx)}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Send to {SUBSCRIPTION_PAY_PHONE_DISPLAY} (Airtel Money / MTN MoMo), tap Refresh to load your Transaction ID, then proceed.
+                  {payChannel === 'ssentezo'
+                    ? 'Pay automatically with Ssentezo Mobile Money (MTN MoMo / Airtel Money PIN prompt).'
+                    : payChannel === 'voucher'
+                    ? 'Redeem a one-time voucher activation code for instant access.'
+                    : `Send to ${SUBSCRIPTION_PAY_PHONE_DISPLAY} (Airtel Money / MTN MoMo), tap Refresh to load your Transaction ID, then proceed.`}
                 </p>
               </div>
               <div className="flex flex-wrap rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayChannel('ssentezo');
+                    setSubError('');
+                    setSubNotice('');
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    payChannel === 'ssentezo'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  Ssentezo MoMo
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1529,162 +1407,10 @@ export function SellerHubView({
                 >
                   Voucher Code
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayChannel('ssentezo');
-                    setSubError('');
-                    setSubNotice('');
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    payChannel === 'ssentezo'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600'
-                  }`}
-                >
-                  Ssentezo MoMo
-                </button>
-                {pesapalCfg?.configured && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPayChannel('pesapal');
-                      setSubError('');
-                      setSubNotice('');
-                    }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      payChannel === 'pesapal'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Pesapal (MoMo/Card)
-                  </button>
-                )}
               </div>
             </div>
 
-            {payChannel === 'pesapal' ? (
-              <form onSubmit={handleStartPesapal} className="mt-4 space-y-4">
-                {pesapalCfg && !pesapalCfg.configured && (
-                  <div className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900 ring-1 ring-amber-200">
-                    Pesapal keys are not added yet. Add <strong>PESAPAL_CONSUMER_KEY</strong> and{' '}
-                    <strong>PESAPAL_CONSUMER_SECRET</strong> in <strong>Settings → Secrets</strong> to turn on automatic MTN MoMo, Airtel Money &amp; card payments, or switch to{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPayChannel('manual');
-                        setSubError('');
-                      }}
-                      className="font-bold underline"
-                    >
-                      Direct ({SUBSCRIPTION_PAY_PHONE})
-                    </button>
-                    .
-                  </div>
-                )}
-
-                <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      Your phone number (optional for checkout prefill)
-                    </label>
-                    <input
-                      type="tel"
-                      value={pesapalPhone}
-                      onChange={(e) => setPesapalPhone(e.target.value)}
-                      placeholder="e.g. 0772 123 456 or 0755 576 121"
-                      className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums outline-none focus:border-brand"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={subSubmitting || pesapalCfg?.configured === false}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-orange px-5 text-sm font-bold text-white transition hover:bg-brand-orange-dark disabled:opacity-60"
-                  >
-                    {subSubmitting ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <CreditCard className="size-4" />
-                    )}
-                    {subSubmitting
-                      ? 'Opening Pesapal…'
-                      : `Pay ${formatUgx(SUBSCRIPTION_PLAN_MAP[selectedPlan].amountUgx)} with Pesapal`}
-                  </button>
-                </div>
-
-                {pesapalRedirectUrl && pesapalStatus === 'PENDING' && (
-                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs">
-                      <span className="font-semibold text-slate-700">
-                        Pesapal Secure Checkout{pesapalCfg?.env === 'sandbox' ? ' (Sandbox)' : ''}
-                      </span>
-                      <a
-                        href={pesapalRedirectUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-bold text-brand underline"
-                      >
-                        Open in new tab
-                      </a>
-                    </div>
-                    <iframe
-                      src={pesapalRedirectUrl}
-                      title="Pesapal secure checkout"
-                      className="h-[520px] w-full border-0"
-                      sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups"
-                    />
-                  </div>
-                )}
-
-                {pesapalTrackingId && (
-                  <div
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-xs ring-1 ${
-                      pesapalStatus === 'SUCCEEDED'
-                        ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-                        : pesapalStatus === 'FAILED'
-                        ? 'bg-rose-50 text-rose-900 ring-rose-200'
-                        : 'bg-brand/5 text-slate-800 ring-brand/15'
-                    }`}
-                  >
-                    <div>
-                      <p className="font-bold">
-                        {pesapalStatus === 'SUCCEEDED'
-                          ? 'Payment confirmed by Pesapal'
-                          : pesapalStatus === 'FAILED'
-                          ? 'Payment not completed'
-                          : 'Waiting for Pesapal payment confirmation…'}
-                      </p>
-                      <p className="mt-0.5 tabular-nums opacity-80">
-                        Ref: {pesapalMerchantRef || pesapalTrackingId}
-                      </p>
-                    </div>
-                    {pesapalStatus === 'PENDING' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void verifyPesapalOrder(pesapalTrackingId, selectedPlan, pesapalPhone)
-                        }
-                        className="h-9 rounded-xl bg-brand px-3.5 text-xs font-bold text-white"
-                      >
-                        Check status
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {subError && (
-                  <div className="rounded-xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900 ring-1 ring-rose-200">
-                    {subError}
-                  </div>
-                )}
-                {subNotice && (
-                  <div className="rounded-xl bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900 ring-1 ring-emerald-200">
-                    {subNotice}
-                  </div>
-                )}
-              </form>
-            ) : payChannel === 'voucher' ? (
+            {payChannel === 'voucher' ? (
               <form onSubmit={handleRedeemVoucher} className="mt-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand/5 p-4 ring-1 ring-brand/15">
                   <div>

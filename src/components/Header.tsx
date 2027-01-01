@@ -119,9 +119,9 @@ export function Header({
   };
 
   return (
-    <header className="relative z-40 bg-white">
-      {/* Slim royal blue top utility bar (desktop) */}
-      <div className="hidden bg-brand-royal text-[11.5px] font-medium text-white/95 md:block">
+    <header className="relative z-40 bg-white shadow-[0_6px_28px_-18px_rgba(7,59,116,0.22)]">
+      {/* Slim deep royal-to-navy utility bar (desktop) */}
+      <div className="hidden bg-gradient-to-r from-brand via-brand-royal to-brand text-[11.5px] font-medium text-white/95 md:block">
         <div className="mx-auto flex h-8 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-5">
             <button
@@ -210,9 +210,9 @@ export function Header({
             <img
               src="/assets/aistudio/file_000000002f0481f58c4b74168f9528ee_d3d1ad30.png"
               alt="Kisakye Market logo"
-              className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 sm:h-10 sm:w-10"
+              className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm ring-2 ring-brand-royal/20 sm:h-10 sm:w-10"
             />
-            <span className="font-display text-lg font-extrabold tracking-tight whitespace-nowrap sm:text-[22px]">
+            <span className="font-display text-lg font-extrabold tracking-tight whitespace-nowrap sm:text-[23px]">
               <span className="text-brand-royal">Kisakye</span>{' '}
               <span className="text-brand-orange">Marketplace</span>
             </span>
@@ -227,11 +227,11 @@ export function Header({
             <button
               type="button"
               onClick={() => onNavigate('cart')}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition hover:border-brand-royal/40 hover:bg-slate-50 sm:h-10 sm:px-3.5"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 shadow-xs transition hover:border-brand-royal/40 hover:bg-slate-50 sm:h-10 sm:px-4"
             >
               <ShoppingCart className="size-4 text-brand-orange" aria-hidden="true" />
               <span className="hidden sm:inline">Cart</span>
-              <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+              <span className="grid min-w-[20px] place-items-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
                 {cartCount}
               </span>
             </button>
@@ -239,7 +239,7 @@ export function Header({
             <button
               type="button"
               onClick={() => onNavigate(sellerProfile ? 'seller-hub' : 'account')}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-orange px-3.5 text-xs font-bold text-white transition hover:bg-brand-orange-dark sm:h-10 sm:px-4"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-brand-orange to-brand-orange-dark px-4 text-xs font-bold text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.65)] transition hover:brightness-105 active:scale-[0.98] sm:h-10 sm:px-5"
             >
               <User className="size-3.5" aria-hidden="true" />
               <span>{sellerProfile ? 'Seller Hub' : 'My Account'}</span>
@@ -248,12 +248,12 @@ export function Header({
         </div>
       </div>
 
-      {/* Secondary navigation tab bar (matching reference) */}
+      {/* Secondary navigation tab bar */}
       <nav
         aria-label="Storefront navigation"
-        className="border-b border-slate-200 bg-white"
+        className="border-b border-slate-100 bg-white/95 backdrop-blur-md"
       >
-        <div className="no-scrollbar mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6">
+        <div className="no-scrollbar mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6">
           <button
             type="button"
             onClick={() => {
@@ -261,10 +261,10 @@ export function Header({
               onFilterModeSelect?.('all');
               onNavigate('home');
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'home'
-                ? 'bg-brand-orange text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-brand-orange text-white shadow-[0_4px_12px_-4px_rgba(249,115,22,0.55)]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-brand-royal'
             }`}
           >
             <Home className="size-3.5" aria-hidden="true" />
@@ -274,10 +274,10 @@ export function Header({
           <button
             type="button"
             onClick={handleWholesaleTab}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'categories' && filterMode === 'wholesale'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-emerald-700 text-white shadow-[0_4px_12px_-4px_rgba(4,120,87,0.5)]'
+                : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
             }`}
           >
             <Store className="size-3.5" aria-hidden="true" />
@@ -287,10 +287,10 @@ export function Header({
           <button
             type="button"
             onClick={handleRetailTab}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'categories' && filterMode === 'all' && activeCategory === 'all'
-                ? 'bg-brand-royal text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-brand-royal text-white shadow-[0_4px_12px_-4px_rgba(14,82,204,0.5)]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-brand-royal'
             }`}
           >
             <Tag className="size-3.5" aria-hidden="true" />
@@ -303,10 +303,10 @@ export function Header({
               onFilterModeSelect?.('all');
               onNavigate('categories');
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'categories' && activeCategory !== 'all'
-                ? 'bg-brand-royal text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-brand-royal text-white shadow-[0_4px_12px_-4px_rgba(14,82,204,0.5)]'
+                : 'text-slate-700 hover:bg-slate-100 hover:text-brand-royal'
             }`}
           >
             <Grid3X3 className="size-3.5" aria-hidden="true" />
@@ -320,10 +320,10 @@ export function Header({
               onFilterModeSelect?.('deals');
               onNavigate('categories');
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'categories' && filterMode === 'deals'
-                ? 'bg-brand-orange text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-brand-orange text-white shadow-[0_4px_12px_-4px_rgba(249,115,22,0.55)]'
+                : 'text-slate-700 hover:bg-orange-50 hover:text-brand-orange-dark'
             }`}
           >
             <ShoppingBag className="size-3.5" aria-hidden="true" />
@@ -333,7 +333,7 @@ export function Header({
           <button
             type="button"
             onClick={handleSuppliersTab}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-brand-royal"
           >
             <Users className="size-3.5" aria-hidden="true" />
             Verified Sellers
@@ -383,12 +383,12 @@ export function Header({
             }}
             className="relative flex min-w-0 flex-1 items-center gap-2"
           >
-            <div className="flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-brand-royal focus-within:ring-2 focus-within:ring-brand-royal/15">
+            <div className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-full border border-slate-200 bg-[#f8fafd] shadow-inner transition focus-within:border-brand-royal focus-within:bg-white focus-within:ring-4 focus-within:ring-brand-royal/10">
               <select
                 aria-label="Search category"
                 value={activeCategory}
                 onChange={(e) => onCategorySelect?.(e.target.value as CategorySlug | 'all')}
-                className="hidden h-full max-w-[160px] border-r border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 outline-none sm:block"
+                className="hidden h-full max-w-[165px] border-r border-slate-200/80 bg-transparent pl-4 pr-3 text-xs font-semibold text-slate-700 outline-none sm:block"
               >
                 <option value="all">All Categories</option>
                 {CATEGORIES.map((c) => (
@@ -397,7 +397,7 @@ export function Header({
                   </option>
                 ))}
               </select>
-              <Search className="ml-3 size-4 shrink-0 text-slate-400 sm:hidden" aria-hidden="true" />
+              <Search className="ml-4 size-4 shrink-0 text-slate-400 sm:hidden" aria-hidden="true" />
               <input
                 type="search"
                 value={searchQuery}
@@ -406,12 +406,12 @@ export function Header({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search smartphones, electronics, fashion, groceries, wholesale…"
                 aria-label="Search products"
-                className="h-full min-w-0 flex-1 bg-transparent px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400 sm:text-sm"
+                className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-xs text-slate-900 outline-none placeholder:text-slate-400 sm:text-sm"
               />
             </div>
             <button
               type="submit"
-              className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-brand-orange px-4 text-xs font-bold text-white transition hover:bg-brand-orange-dark active:scale-95 sm:px-5 sm:text-sm"
+              className="h-11 shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-brand-orange to-brand-orange-dark px-5 text-xs font-bold text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.65)] transition hover:brightness-105 active:scale-95 sm:px-6 sm:text-sm"
             >
               Search
             </button>

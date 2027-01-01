@@ -38,7 +38,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/80 bg-white/92 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgba(7,59,116,0.16)] backdrop-blur-lg md:hidden"
     >
       <ul className="grid grid-cols-5">
         {items.map((item) => {
@@ -51,16 +51,19 @@ export function BottomNav({
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex min-h-[58px] w-full flex-col items-center justify-center gap-0.5 py-2 text-[10.5px] transition-colors ${
-                  active ? 'font-semibold text-brand' : 'font-medium text-slate-500 hover:text-brand'
+                  active ? 'font-bold text-brand-royal' : 'font-medium text-slate-500 hover:text-brand'
                 }`}
               >
-                <span className="relative grid h-7 w-10 place-items-center">
+                <span className="relative grid h-7 w-11 place-items-center">
                   {active && (
-                    <span className="absolute inset-0 rounded-full bg-brand/10" aria-hidden="true" />
+                    <span
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-brand-royal/15 to-brand-orange/15 ring-1 ring-brand-royal/15"
+                      aria-hidden="true"
+                    />
                   )}
-                  <Icon className="relative size-[20px]" strokeWidth={active ? 2.4 : 1.9} />
+                  <Icon className="relative size-[19px]" strokeWidth={active ? 2.4 : 1.9} />
                   {item.count !== undefined && item.count > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 grid min-h-[16px] min-w-[16px] place-items-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white tabular-nums">
+                    <span className="absolute -right-0.5 -top-0.5 grid min-h-[16px] min-w-[16px] place-items-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white shadow-xs tabular-nums">
                       {item.count > 99 ? '99+' : item.count}
                     </span>
                   )}

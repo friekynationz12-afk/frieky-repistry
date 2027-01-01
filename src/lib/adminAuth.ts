@@ -21,7 +21,6 @@ export interface AdminSecurityOverview {
   recentFailedPasscodeAttempts: number;
   ssentezoConfigured: boolean;
   ssentezoWebhookConfigured: boolean;
-  pesapalConfigured: boolean;
   momoAutoSyncConfigured: boolean;
   emailConfigured: boolean;
   twaConfigured: boolean;
@@ -154,7 +153,6 @@ export async function fetchAdminSecurityOverview(
     recentFailedPasscodeAttempts: Number(data.recentFailedPasscodeAttempts || 0),
     ssentezoConfigured: Boolean(data.ssentezoConfigured),
     ssentezoWebhookConfigured: Boolean(data.ssentezoWebhookConfigured),
-    pesapalConfigured: Boolean(data.pesapalConfigured),
     momoAutoSyncConfigured: Boolean(data.momoAutoSyncConfigured),
     emailConfigured: Boolean(data.emailConfigured),
     twaConfigured: Boolean(data.twaConfigured),

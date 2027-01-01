@@ -150,7 +150,6 @@ function MarketplaceApp() {
     }
     const params = new URLSearchParams(window.location.search);
     if (
-      params.get('pesapal_callback') === '1' ||
       params.get('verifyEmail') ||
       params.get('product') ||
       params.get('shop')
@@ -417,14 +416,6 @@ function MarketplaceApp() {
     loadBuyerOrders,
     loadRemoteWishlist,
   ]);
-
-  useEffect(() => {
-    if (!sellerProfile) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('pesapal_callback') === '1') {
-      setView('seller-hub');
-    }
-  }, [sellerProfile]);
 
   // Real-time listeners so subscription activation updates automatically without refresh
   const activeUid = user?.uid ?? null;
@@ -799,7 +790,7 @@ function MarketplaceApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] pb-[72px] md:pb-0">
+    <div className="min-h-screen bg-transparent pb-[72px] md:pb-0">
       <Header
         view={view}
         onNavigate={navigate}
@@ -884,7 +875,7 @@ function MarketplaceApp() {
           <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="font-display text-2xl font-extrabold text-slate-900">
+                <h1 className="font-display text-2xl font-extrabold text-brand sm:text-3xl">
                   Browse marketplace
                 </h1>
                 <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -892,14 +883,14 @@ function MarketplaceApp() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl bg-slate-200/70 p-1">
+              <div className="flex items-center gap-1 rounded-full bg-slate-200/70 p-1">
                 {(['all', 'deals', 'wholesale'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setFilterMode(m)}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
-                      filterMode === m ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition ${
+                      filterMode === m ? 'bg-white text-brand-royal shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     {m === 'all' ? 'All' : m}
@@ -926,10 +917,10 @@ function MarketplaceApp() {
               <button
                 type="button"
                 onClick={() => setActiveCategory('all')}
-                className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-semibold transition ${
                   activeCategory === 'all'
-                    ? 'border-brand-royal bg-brand-royal text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    ? 'border-brand-royal bg-brand-royal text-white shadow-xs'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand-royal/40'
                 }`}
               >
                 All categories
@@ -939,10 +930,10 @@ function MarketplaceApp() {
                   key={c.slug}
                   type="button"
                   onClick={() => setActiveCategory(c.slug)}
-                  className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-semibold transition ${
                     activeCategory === c.slug
-                      ? 'border-brand-royal bg-brand-royal text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      ? 'border-brand-royal bg-brand-royal text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-brand-royal/40'
                   }`}
                 >
                   {c.emoji} {c.label}

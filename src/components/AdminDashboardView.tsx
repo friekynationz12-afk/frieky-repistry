@@ -90,10 +90,6 @@ import {
 } from '../lib/emailClient';
 import { sendOrderConfirmationEmail, type OrderEmailEvent } from '../lib/orderEmail';
 import {
-  fetchPesapalDiagnostics,
-  type PesapalDiagnosticsResult,
-} from '../lib/pesapal';
-import {
   checkSsentezoStatus,
   fetchSsentezoBalance,
   fetchSsentezoDiagnostics,
@@ -181,8 +177,6 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
   const [walletBalance, setWalletBalance] = useState<SsentezoBalanceResult | null>(null);
   const [diagResult, setDiagResult] = useState<SsentezoDiagnosticsResult | null>(null);
   const [diagLoading, setDiagLoading] = useState(false);
-  const [pesapalDiag, setPesapalDiag] = useState<PesapalDiagnosticsResult | null>(null);
-  const [pesapalDiagLoading, setPesapalDiagLoading] = useState(false);
   const [momoReceiptsData, setMomoReceiptsData] = useState<MomoReceiptsResponse | null>(null);
   const [momoReceiptsLoading, setMomoReceiptsLoading] = useState(false);
   const [securityOverview, setSecurityOverview] = useState<AdminSecurityOverview | null>(null);
@@ -367,6 +361,18 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
   }, [staticMode]);
 
   const runDiagnostics = () => {
+    if (staticMode) {
+      setDiagResult({
+        configured: false,
+        host: 'wallet.ssentezo.com',
+        outboundIp: null,
+        webhookConfigured: false,
+        balanceOk: false,
+        balanceMessage:
+          'You are viewing kisakyemarket.online (GitHub Pages static mode) without VITE_API_BASE_URL set. Open your published AI Studio app URL to run Ssentezo diagnostics and view the server outbound IP, or connect your backend via VITE_API_BASE_URL.',
+      });
+      return;
+    }
     setDiagLoading(true);
     void fetchSsentezoDiagnostics(unlockToken)
       .then(setDiagResult)
@@ -381,22 +387,6 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
         });
       })
       .finally(() => setDiagLoading(false));
-  };
-
-  const runPesapalDiagnostics = () => {
-    setPesapalDiagLoading(true);
-    void fetchPesapalDiagnostics(unlockToken)
-      .then(setPesapalDiag)
-      .catch((err) => {
-        setPesapalDiag({
-          configured: false,
-          env: 'live',
-          host: 'pay.pesapal.com',
-          tokenOk: false,
-          message: err instanceof Error ? err.message : 'Pesapal diagnostics failed.',
-        });
-      })
-      .finally(() => setPesapalDiagLoading(false));
   };
 
   const loadMomoReceipts = () => {
@@ -466,7 +456,6 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
     if (lockState !== 'unlocked' || staticMode) return;
     if (tab === 'settings') {
       if (!diagResult && !diagLoading) runDiagnostics();
-      if (!pesapalDiag && !pesapalDiagLoading) runPesapalDiagnostics();
       loadSecurityOverview();
     } else if (tab === 'emails') {
       loadEmailLogs();
@@ -3468,45 +3457,6 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
                 <div className="mt-5 border-t border-slate-100 pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">Pesapal Live Connection Test</p>
-                      <p className="text-[11px] text-slate-500">
-                        Accept MTN MoMo, Airtel Money &amp; cards automatically — no IP whitelist required.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={pesapalDiagLoading}
-                      onClick={runPesapalDiagnostics}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-orange px-3.5 text-xs font-bold text-white transition hover:bg-brand-orange-dark disabled:opacity-60"
-                    >
-                      <RefreshCw className={`size-3.5 ${pesapalDiagLoading ? 'animate-spin' : ''}`} />
-                      {pesapalDiagLoading ? 'Testing…' : 'Test Pesapal Connection'}
-                    </button>
-                  </div>
-
-                  {pesapalDiag && (
-                    <div
-                      className={`mt-3 space-y-1 rounded-xl p-3.5 text-xs ring-1 ${
-                        pesapalDiag.tokenOk
-                          ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-                          : pesapalDiag.configured
-                          ? 'bg-rose-50 text-rose-900 ring-rose-200'
-                          : 'bg-amber-50 text-amber-900 ring-amber-200'
-                      }`}
-                    >
-                      <p className="font-bold">{pesapalDiag.message}</p>
-                      <p className="tabular-nums opacity-90">
-                        Host: <strong>{pesapalDiag.host}</strong> · Mode:{' '}
-                        <strong className="uppercase">{pesapalDiag.env}</strong> · Secrets loaded:{' '}
-                        <strong>{pesapalDiag.configured ? 'Yes' : 'No'}</strong>
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-5 border-t border-slate-100 pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
                       <p className="text-xs font-bold text-slate-900">Ssentezo Live Connection Test</p>
                       <p className="text-[11px] text-slate-500">
                         Check if your published server can reach Ssentezo and see its exact outbound IP to whitelist.
@@ -3514,7 +3464,7 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
                     </div>
                     <button
                       type="button"
-                      disabled={diagLoading}
+                      disabled={diagLoading || staticMode}
                       onClick={runDiagnostics}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-bold text-white transition hover:bg-brand-light disabled:opacity-60"
                     >
@@ -3523,7 +3473,17 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
                     </button>
                   </div>
 
-                  {diagResult && (
+                  {staticMode && (
+                    <div className="mt-3 rounded-xl bg-amber-50 p-3.5 text-xs text-amber-900 ring-1 ring-amber-200">
+                      <p className="font-bold">Backend API not linked on this domain yet</p>
+                      <p className="mt-1">
+                        GitHub Pages only serves static frontend files, so Ssentezo diagnostics cannot run here until{' '}
+                        <code className="rounded bg-amber-100 px-1 font-mono text-[11px]">VITE_API_BASE_URL</code> is set in GitHub Actions Variables. Open your published AI Studio app URL to run this test and copy the server outbound IP.
+                      </p>
+                    </div>
+                  )}
+
+                  {diagResult && !staticMode && (
                     <div
                       className={`mt-3 space-y-2 rounded-xl p-3.5 text-xs ring-1 ${
                         diagResult.balanceOk

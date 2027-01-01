@@ -93,13 +93,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "fed97342f31728e9c139c5e45d83ee51"
   }, {
     "url": "privacy-policy.html",
-    "revision": "449ae403225d2603e857b55ea77b7c2e"
+    "revision": "80b84a85470ac5734254f9fa6bd7852f"
   }, {
     "url": "play-store-icon-512x512.png",
     "revision": "987685fe11f122cd14754de9d697f927"
   }, {
     "url": "index.html",
-    "revision": "70cd44132eb2fe0dcdc67d58b7bc0c86"
+    "revision": "926c7501940065dd6bbd303b1559d344"
   }, {
     "url": "favicon.ico",
     "revision": "1da2d905228c0a7bef11756cef8ece1d"
@@ -113,10 +113,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "404.html",
     "revision": "9c58e56dff9dea6e5656a301e105ceac"
   }, {
-    "url": "assets/index-o1dqHarm.js",
+    "url": "assets/index-DTCRtIqd.js",
     "revision": null
   }, {
-    "url": "assets/index-RoG0TnRh.css",
+    "url": "assets/index-CPtSSVaY.css",
     "revision": null
   }, {
     "url": "assets/aistudio/image_ff5a843d.png",

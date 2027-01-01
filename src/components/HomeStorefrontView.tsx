@@ -202,10 +202,10 @@ export function HomeStorefrontView({
   const whatsappSupportUrl = 'https://wa.me/256755576121?text=Hello%20Kisakye%20Market%20Support';
 
   return (
-    <div className="bg-[#f4f7fb]">
-      <div className="mx-auto max-w-7xl space-y-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-5">
+    <div className="bg-transparent">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pt-5 pb-12 sm:px-6 sm:pt-6">
         {platformConfig?.maintenanceMode && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
             <strong className="font-bold">Maintenance Notice:</strong>{' '}
             {platformConfig.maintenanceMessage ||
               'Checkout is temporarily paused for scheduled maintenance. You can keep browsing items.'}
@@ -217,12 +217,14 @@ export function HomeStorefrontView({
         {/* 3-Column Hero Section (Departments | Main Campaign | Sell CTA + Services) */}
         <section
           aria-label="Marketplace hero"
-          className="grid gap-4 lg:grid-cols-[235px_1fr_255px] lg:items-stretch"
+          className="grid gap-4 lg:grid-cols-[240px_1fr_262px] lg:items-stretch"
         >
           {/* Left: Shop Departments */}
-          <aside className="hidden flex-col rounded-2xl border border-slate-200/90 bg-white p-3.5 lg:flex">
-            <h2 className="px-2 pb-2 text-xs font-bold text-slate-900">Shop Departments</h2>
-            <ul className="flex-1 divide-y divide-slate-100">
+          <aside className="surface-card hidden flex-col rounded-3xl p-4 lg:flex">
+            <h2 className="px-2 pb-2.5 font-display text-sm font-bold text-brand">
+              Shop Departments
+            </h2>
+            <ul className="flex-1 divide-y divide-slate-100/90">
               {CATEGORIES.slice(0, 9).map((cat) => {
                 const Icon = CATEGORY_ICONS[cat.slug] || ShoppingBag;
                 return (
@@ -230,13 +232,15 @@ export function HomeStorefrontView({
                     <button
                       type="button"
                       onClick={() => onOpenCategory(cat.slug, 'all')}
-                      className="flex w-full items-center justify-between gap-2 px-2 py-2 text-left text-[12px] font-medium text-slate-700 transition hover:rounded-lg hover:bg-slate-50 hover:text-brand-royal"
+                      className="group flex w-full items-center justify-between gap-2 rounded-xl px-2 py-2 text-left text-[12px] font-medium text-slate-700 transition hover:bg-blue-50/70 hover:text-brand-royal"
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Icon className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-50 text-brand-royal transition group-hover:bg-brand-royal group-hover:text-white">
+                          <Icon className="size-3.5" aria-hidden="true" />
+                        </span>
                         <span className="truncate">{cat.label}</span>
                       </span>
-                      <ChevronRight className="size-3 shrink-0 text-slate-300" aria-hidden="true" />
+                      <ChevronRight className="size-3.5 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-royal" aria-hidden="true" />
                     </button>
                   </li>
                 );
@@ -245,42 +249,60 @@ export function HomeStorefrontView({
             <button
               type="button"
               onClick={() => onOpenCategory('all', 'all')}
-              className="mt-2 inline-flex items-center gap-1 px-2 pt-2 text-[11.5px] font-bold text-brand-orange hover:underline"
+              className="mt-2 inline-flex items-center justify-center gap-1 rounded-full bg-orange-50 px-3 py-2 text-[11.5px] font-bold text-brand-orange-dark transition hover:bg-orange-100"
             >
               View all {CATEGORIES.length} categories
-              <ChevronRight className="size-3" aria-hidden="true" />
+              <ChevronRight className="size-3.5" aria-hidden="true" />
             </button>
           </aside>
 
-          {/* Center: Main Royal-Blue Hero Campaign Card */}
-          <div className="relative min-h-[300px] overflow-hidden rounded-2xl bg-brand text-white shadow-sm sm:min-h-[360px]">
+          {/* Center: Main Royal-Blue Hero Campaign Card with Floating Bubbles */}
+          <div className="relative min-h-[330px] overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand-royal to-brand-dark text-white shadow-[0_18px_42px_-16px_rgba(7,59,116,0.45)] sm:min-h-[395px]">
             <img
               src={heroTechBanner}
               alt="Modern smartphones, laptops, headphones, and electronics on royal blue backdrop"
               referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover object-right"
+              className="absolute inset-0 h-full w-full object-cover object-right opacity-90"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#073b74]/95 via-[#0e52cc]/80 to-[#0e52cc]/20"
+              className="absolute inset-0 bg-gradient-to-r from-[#052850]/95 via-[#073b74]/82 to-[#0e52cc]/25"
             />
-            <div className="relative z-10 flex h-full max-w-lg flex-col justify-center p-6 sm:p-8 lg:p-10">
-              <p className="text-[11px] font-bold tracking-wider text-orange-300">
-                BUY SMART. SELL MORE. · UGANDA
+            {/* Ambient translucent floating bubbles */}
+            <div
+              aria-hidden="true"
+              className="glass-bubble animate-bubble-slow absolute -right-10 -top-12 h-48 w-48 opacity-45"
+            />
+            <div
+              aria-hidden="true"
+              className="glass-bubble animate-bubble-alt absolute bottom-6 right-16 h-24 w-24 opacity-40"
+            />
+            <div
+              aria-hidden="true"
+              className="animate-bubble-rise pointer-events-none absolute -bottom-10 left-1/3 h-36 w-36 rounded-full bg-brand-orange/25 blur-xl"
+            />
+            <div
+              aria-hidden="true"
+              className="glass-bubble animate-bubble-rise absolute left-10 top-6 h-10 w-10 opacity-35"
+            />
+
+            <div className="relative z-10 flex h-full max-w-xl flex-col justify-center p-6 sm:p-9 lg:p-11">
+              <p className="text-[11.5px] font-semibold tracking-wide text-orange-200">
+                Buy Smart. Sell More. · Uganda
               </p>
-              <h1 className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-tight text-white [text-wrap:balance] sm:text-3xl lg:text-[34px]">
+              <h1 className="mt-2.5 font-display text-[clamp(1.85rem,3.4vw,2.75rem)] font-extrabold leading-[1.08] tracking-tight text-white [text-wrap:balance]">
                 {platformConfig?.heroHeadline?.trim() ||
                   'Modern tech & everyday essentials across Uganda.'}
               </h1>
-              <p className="mt-2.5 text-xs leading-relaxed text-white/90 sm:text-sm">
+              <p className="mt-3 max-w-md text-xs leading-relaxed text-white/90 sm:text-[14.5px]">
                 {platformConfig?.heroSubheadline?.trim() ||
                   'Shop verified electronics, fashion, home & wholesale items priced in UGX with MTN MoMo, Airtel Money, and Cash on Delivery.'}
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-6 flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => onOpenCategory('all', 'all')}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-orange px-4 text-xs font-bold text-white transition hover:bg-brand-orange-dark sm:text-sm"
+                  className="inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-brand-orange to-brand-orange-dark px-5 text-xs font-bold text-white shadow-[0_10px_22px_-8px_rgba(249,115,22,0.75)] transition hover:-translate-y-0.5 hover:brightness-105 sm:text-sm"
                 >
                   Shop Collection
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -288,14 +310,14 @@ export function HomeStorefrontView({
                 <button
                   type="button"
                   onClick={() => onOpenCategory('all', 'wholesale')}
-                  className="inline-flex h-10 items-center rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-700"
+                  className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-emerald-600 px-5 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-500"
                 >
                   Buy Wholesale
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenCategory('all', 'deals')}
-                  className="inline-flex h-10 items-center rounded-lg bg-white px-4 text-xs font-bold text-brand transition hover:bg-slate-100"
+                  className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-white px-5 text-xs font-bold text-brand shadow-sm transition hover:-translate-y-0.5 hover:bg-orange-50"
                 >
                   Special Offers
                 </button>
@@ -303,28 +325,39 @@ export function HomeStorefrontView({
             </div>
           </div>
 
-          {/* Right: Sell CTA + Buyer Services */}
-          <div className="flex flex-col gap-3">
-            <div className="rounded-2xl bg-gradient-to-br from-[#ea580c] via-[#f97316] to-[#fb923c] p-5 text-white shadow-sm">
-              <p className="text-[11px] font-semibold text-orange-100">Multi-Vendor Marketplace</p>
-              <h2 className="mt-1 font-display text-lg font-extrabold leading-snug">
-                Sell Your Products Across Uganda
-              </h2>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/95">
-                Register your shop and list with Daily (UGX 1,000), Weekly (UGX 2,500), or
-                Monthly (UGX 4,500) plans.
-              </p>
-              <button
-                type="button"
-                onClick={() => onNavigate(sellerProfile ? 'seller-hub' : 'seller-register')}
-                className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-brand-orange-dark transition hover:bg-orange-50"
-              >
-                <Store className="size-3.5" aria-hidden="true" />
-                {sellerProfile ? 'Open Seller Hub' : 'Start Selling Today'}
-              </button>
+          {/* Right: Vibrant Sell CTA with Bubbles + Buyer Services */}
+          <div className="flex flex-col gap-3.5">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#ea580c] via-[#f97316] to-[#fb923c] p-5 text-white shadow-[0_14px_30px_-14px_rgba(234,88,12,0.55)]">
+              <div
+                aria-hidden="true"
+                className="glass-bubble animate-bubble-slow absolute -right-6 -top-8 h-24 w-24 opacity-50"
+              />
+              <div
+                aria-hidden="true"
+                className="glass-bubble animate-bubble-alt absolute -bottom-5 left-2 h-16 w-16 opacity-35"
+              />
+              <div className="relative z-10">
+                <p className="text-[11px] font-semibold text-orange-100">
+                  Multi-Vendor Marketplace
+                </p>
+                <h2 className="mt-1 font-display text-xl font-extrabold leading-tight">
+                  Sell Your Products Across Uganda
+                </h2>
+                <p className="mt-2 text-[11.5px] leading-relaxed text-white/95">
+                  Daily (UGX 1,000), Weekly (UGX 2,500), or Monthly (UGX 4,500) seller plans.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(sellerProfile ? 'seller-hub' : 'seller-register')}
+                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 text-xs font-bold text-brand-orange-dark shadow-sm transition hover:-translate-y-0.5 hover:bg-orange-50"
+                >
+                  <Store className="size-3.5" aria-hidden="true" />
+                  {sellerProfile ? 'Open Seller Hub' : 'Start Selling Today'}
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4">
+            <div className="surface-card flex flex-1 flex-col justify-between rounded-3xl p-4">
               <div>
                 <h3 className="text-xs font-bold text-slate-900">Buyer Services</h3>
                 <ul className="mt-2 divide-y divide-slate-100 text-[12px]">
@@ -418,23 +451,25 @@ export function HomeStorefrontView({
           </div>
         </section>
 
-        {/* 4-Column Trust Strip */}
+        {/* 4-Column Trust Strip with Tinted Icon Bubbles */}
         <section
           aria-label="Storefront guarantees"
-          className="grid grid-cols-2 divide-y divide-slate-100 rounded-xl border border-slate-200/90 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0"
+          className="surface-card grid grid-cols-2 divide-y divide-slate-100 rounded-3xl sm:grid-cols-4 sm:divide-x sm:divide-y-0"
         >
           {[
-            { icon: ShieldCheck, title: 'Verified Payments', sub: 'MTN MoMo & Airtel Money' },
-            { icon: Truck, title: 'Uganda Delivery', sub: 'Free above UGX 300,000' },
-            { icon: Store, title: 'Verified Sellers', sub: `${activeShopCount} active partner shops` },
-            { icon: CreditCard, title: 'UGX Pricing', sub: 'No hidden conversion fees' },
+            { icon: ShieldCheck, title: 'Verified Payments', sub: 'MTN MoMo & Airtel Money', bubble: 'bg-blue-50 text-brand-royal' },
+            { icon: Truck, title: 'Uganda Delivery', sub: 'Free above UGX 300,000', bubble: 'bg-orange-50 text-brand-orange' },
+            { icon: Store, title: 'Verified Sellers', sub: `${activeShopCount} active partner shops`, bubble: 'bg-emerald-50 text-emerald-700' },
+            { icon: CreditCard, title: 'UGX Pricing', sub: 'No hidden conversion fees', bubble: 'bg-sky-50 text-brand' },
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.title} className="flex items-center gap-3 px-4 py-3.5">
-                <Icon className="size-5 shrink-0 text-brand-orange" aria-hidden="true" />
+              <div key={item.title} className="flex items-center gap-3.5 px-4 py-4">
+                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${item.bubble}`}>
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-slate-900">{item.title}</p>
+                  <p className="truncate font-display text-xs font-bold text-slate-900">{item.title}</p>
                   <p className="truncate text-[11px] text-slate-500">{item.sub}</p>
                 </div>
               </div>
@@ -442,12 +477,12 @@ export function HomeStorefrontView({
           })}
         </section>
 
-        {/* Quick Action Strip */}
+        {/* Quick Action Bubble Strip */}
         <section aria-label="Quick actions" className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
           <button
             type="button"
             onClick={() => onOpenCategory('all', 'all')}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-orange px-4 text-xs font-bold text-white transition hover:bg-brand-orange-dark"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-brand-orange to-brand-orange-dark px-4 text-xs font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:brightness-105"
           >
             <ShoppingCart className="size-3.5" aria-hidden="true" />
             Shop Now
@@ -455,7 +490,7 @@ export function HomeStorefrontView({
           <button
             type="button"
             onClick={() => onOpenCategory('all', 'wholesale')}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-700 px-4 text-xs font-bold text-white transition hover:bg-emerald-800"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-700 px-4 text-xs font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-emerald-800"
           >
             <Store className="size-3.5" aria-hidden="true" />
             Buy Wholesale
@@ -463,7 +498,7 @@ export function HomeStorefrontView({
           <button
             type="button"
             onClick={() => onOpenCategory('all', 'all')}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-orange-200 bg-orange-50 px-4 text-xs font-bold text-brand-orange-dark transition hover:bg-orange-100"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-4 text-xs font-bold text-brand-orange-dark transition hover:bg-orange-100"
           >
             <Tag className="size-3.5" aria-hidden="true" />
             Buy Retail
@@ -471,7 +506,7 @@ export function HomeStorefrontView({
           <button
             type="button"
             onClick={() => onNavigate('messages')}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
           >
             <MessageSquare className="size-3.5" aria-hidden="true" />
             Messages Inbox
@@ -479,7 +514,7 @@ export function HomeStorefrontView({
           <button
             type="button"
             onClick={() => onNavigate('email-preferences')}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-royal px-4 text-xs font-bold text-white transition hover:bg-brand"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-royal px-4 text-xs font-bold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-brand"
           >
             <HelpCircle className="size-3.5" aria-hidden="true" />
             Support &amp; Alerts
@@ -489,7 +524,7 @@ export function HomeStorefrontView({
             onClick={() => {
               document.getElementById('verified-sellers')?.scrollIntoView({ behavior: 'smooth' });
             }}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <Users className="size-3.5 text-brand-royal" aria-hidden="true" />
             View Verified Sellers
@@ -497,7 +532,7 @@ export function HomeStorefrontView({
           <button
             type="button"
             onClick={() => onOpenCategory('all', 'deals')}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-4 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-4 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
           >
             <Flame className="size-3.5" aria-hidden="true" />
             View Special Offers
@@ -506,7 +541,7 @@ export function HomeStorefrontView({
             <button
               type="button"
               onClick={() => onOpenGuide('buyer')}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#cfe0f8] bg-[#f3f8ff] px-4 text-xs font-bold text-brand-royal transition hover:bg-[#e7f1ff]"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#cfe0f8] bg-[#f3f8ff] px-4 text-xs font-bold text-brand-royal transition hover:bg-[#e7f1ff]"
             >
               <BookOpen className="size-3.5" aria-hidden="true" />
               New Here? Guide
@@ -616,40 +651,56 @@ export function HomeStorefrontView({
           </section>
         )}
 
-        {/* Browse Categories Grid */}
+        {/* Browse Categories Grid with Radial Bubble Icons */}
         <section
           aria-label="Browse categories"
-          className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5"
+          className="surface-card rounded-3xl p-5 sm:p-6"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-extrabold text-slate-900 sm:text-lg">
-              Browse Categories
-            </h2>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-brand sm:text-xl">
+                Browse Categories
+              </h2>
+              <p className="text-xs text-slate-500">Pick a department to explore UGX deals</p>
+            </div>
             <button
               type="button"
               onClick={() => onOpenCategory('all', 'all')}
-              className="inline-flex items-center gap-0.5 text-xs font-bold text-brand-orange hover:underline"
+              className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-3.5 py-1.5 text-xs font-bold text-brand-orange-dark transition hover:bg-orange-100"
             >
               See all
               <ChevronRight className="size-3.5" aria-hidden="true" />
             </button>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
-            {CATEGORIES.map((cat) => {
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {CATEGORIES.map((cat, idx) => {
               const Icon = CATEGORY_ICONS[cat.slug] || Grid3X3;
               const count = categoryCounts.get(cat.slug) || 0;
+              const bubblePalette = [
+                'from-blue-100 to-sky-50 text-brand-royal',
+                'from-orange-100 to-amber-50 text-brand-orange-dark',
+                'from-emerald-100 to-teal-50 text-emerald-700',
+              ][idx % 3];
               return (
                 <button
                   key={cat.slug}
                   type="button"
                   onClick={() => onOpenCategory(cat.slug, 'all')}
-                  className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-3.5 text-center transition hover:border-brand-orange/50 hover:bg-orange-50/30"
+                  className="group relative flex flex-col items-center gap-2 overflow-hidden rounded-2xl border border-slate-200/70 bg-white px-3 py-4 text-center transition duration-200 hover:-translate-y-1 hover:border-brand-royal/30 hover:shadow-[0_12px_24px_-12px_rgba(7,59,116,0.18)]"
                 >
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-brand-orange">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-4 -top-4 h-12 w-12 rounded-full bg-slate-100/70 transition-transform duration-300 group-hover:scale-125"
+                  />
+                  <span
+                    className={`relative z-10 grid h-12 w-12 place-items-center rounded-full bg-gradient-to-br ${bubblePalette} shadow-xs transition duration-200 group-hover:scale-110`}
+                  >
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
-                  <span className="text-xs font-bold leading-tight text-slate-800">{cat.label}</span>
-                  <span className="text-[11px] text-slate-400 tabular-nums">
+                  <span className="relative z-10 text-xs font-bold leading-tight text-slate-800 group-hover:text-brand-royal">
+                    {cat.label}
+                  </span>
+                  <span className="relative z-10 text-[11px] text-slate-400 tabular-nums">
                     {count} {count === 1 ? 'item' : 'items'}
                   </span>
                 </button>
@@ -658,27 +709,33 @@ export function HomeStorefrontView({
           </div>
         </section>
 
-        {/* Flash Sales (Royal Blue Header Bar) */}
+        {/* Flash Sales (Royal Blue Bubble Header Bar) */}
         {flashSales.length > 0 && (
           <section
             aria-label="Flash sales"
-            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
+            className="surface-card overflow-hidden rounded-3xl"
           >
-            <div className="flex items-center justify-between bg-brand-royal px-4 py-3 text-white sm:px-5">
-              <h2 className="flex items-center gap-2 font-display text-sm font-extrabold sm:text-base">
-                <Flame className="size-4 fill-brand-orange text-brand-orange" aria-hidden="true" />
+            <div className="relative flex items-center justify-between overflow-hidden bg-gradient-to-r from-brand-royal via-brand to-brand-royal px-5 py-3.5 text-white sm:px-6">
+              <div
+                aria-hidden="true"
+                className="glass-bubble animate-bubble-slow absolute right-24 -top-6 h-16 w-16 opacity-35"
+              />
+              <h2 className="relative z-10 flex items-center gap-2 font-display text-base font-extrabold sm:text-lg">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-orange/25">
+                  <Flame className="size-4 fill-brand-orange text-orange-300" aria-hidden="true" />
+                </span>
                 Flash Sales
               </h2>
               <button
                 type="button"
                 onClick={() => onOpenCategory('all', 'deals')}
-                className="inline-flex items-center gap-1 text-xs font-bold text-orange-200 hover:text-white"
+                className="relative z-10 inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
               >
                 Shop Flash Deals
                 <ChevronRight className="size-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
               {flashSales.map((p) => (
                 <ProductCard
                   key={p.id}
@@ -695,27 +752,33 @@ export function HomeStorefrontView({
           </section>
         )}
 
-        {/* Wholesale Bulk Marketplace (Emerald Green Header Bar) */}
+        {/* Wholesale Bulk Marketplace (Emerald Bubble Header Bar) */}
         {wholesaleItems.length > 0 && (
           <section
             aria-label="Wholesale bulk marketplace"
-            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
+            className="surface-card overflow-hidden rounded-3xl"
           >
-            <div className="flex items-center justify-between bg-emerald-700 px-4 py-3 text-white sm:px-5">
-              <h2 className="flex items-center gap-2 font-display text-sm font-extrabold sm:text-base">
-                <Store className="size-4" aria-hidden="true" />
+            <div className="relative flex items-center justify-between overflow-hidden bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-600 px-5 py-3.5 text-white sm:px-6">
+              <div
+                aria-hidden="true"
+                className="glass-bubble animate-bubble-alt absolute right-28 -bottom-6 h-16 w-16 opacity-30"
+              />
+              <h2 className="relative z-10 flex items-center gap-2 font-display text-base font-extrabold sm:text-lg">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20">
+                  <Store className="size-4" aria-hidden="true" />
+                </span>
                 Wholesale Bulk Marketplace (MOQ Pricing)
               </h2>
               <button
                 type="button"
                 onClick={() => onOpenCategory('all', 'wholesale')}
-                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-100 hover:text-white"
+                className="relative z-10 inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
               >
                 Browse Bulk
                 <ChevronRight className="size-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
               {wholesaleItems.map((p) => (
                 <ProductCard
                   key={p.id}
@@ -732,27 +795,33 @@ export function HomeStorefrontView({
           </section>
         )}
 
-        {/* Special Offers & Deals (Royal Blue Header Bar) */}
+        {/* Special Offers & Deals (Deep Navy Bubble Header Bar) */}
         {specialOffers.length > 0 && (
           <section
             aria-label="Special offers and deals"
-            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
+            className="surface-card overflow-hidden rounded-3xl"
           >
-            <div className="flex items-center justify-between bg-brand px-4 py-3 text-white sm:px-5">
-              <h2 className="flex items-center gap-2 font-display text-sm font-extrabold sm:text-base">
-                <Tag className="size-4 text-orange-300" aria-hidden="true" />
+            <div className="relative flex items-center justify-between overflow-hidden bg-gradient-to-r from-brand-dark via-brand to-brand-royal px-5 py-3.5 text-white sm:px-6">
+              <div
+                aria-hidden="true"
+                className="glass-bubble animate-bubble-rise absolute left-1/2 -top-5 h-14 w-14 opacity-35"
+              />
+              <h2 className="relative z-10 flex items-center gap-2 font-display text-base font-extrabold sm:text-lg">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-orange/30">
+                  <Tag className="size-4 text-orange-200" aria-hidden="true" />
+                </span>
                 Special Offers &amp; Deals
               </h2>
               <button
                 type="button"
                 onClick={() => onOpenCategory('all', 'deals')}
-                className="inline-flex items-center gap-1 text-xs font-bold text-orange-200 hover:text-white"
+                className="relative z-10 inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
               >
                 See All
                 <ChevronRight className="size-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
               {specialOffers.map((p) => (
                 <ProductCard
                   key={p.id}
@@ -772,18 +841,18 @@ export function HomeStorefrontView({
         {/* Explore the Marketplace */}
         <section
           aria-label="Explore the marketplace"
-          className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5"
+          className="surface-card rounded-3xl p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-extrabold text-slate-900 sm:text-lg">
+              <h2 className="font-display text-lg font-extrabold text-brand sm:text-xl">
                 Explore the Marketplace
               </h2>
               <p className="text-xs text-slate-500">
                 Direct stock from verified Kisakye Market sellers across Uganda.
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <div className="flex items-center gap-1 rounded-full bg-slate-100 p-1">
               {(
                 [
                   { id: 'featured', label: 'Featured' },
@@ -796,7 +865,7 @@ export function HomeStorefrontView({
                   key={t.id}
                   type="button"
                   onClick={() => setExploreTab(t.id)}
-                  className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                     exploreTab === t.id
                       ? 'bg-white text-brand-royal shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -808,7 +877,7 @@ export function HomeStorefrontView({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {exploreItems.map((p) => (
               <ProductCard
                 key={p.id}
@@ -823,11 +892,11 @@ export function HomeStorefrontView({
             ))}
           </div>
 
-          <div className="mt-5 flex justify-center">
+          <div className="mt-6 flex justify-center">
             <button
               type="button"
               onClick={() => onOpenCategory('all', 'all')}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-orange px-6 text-xs font-bold text-white transition hover:bg-brand-orange-dark tabular-nums"
+              className="inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-brand-orange to-brand-orange-dark px-7 text-xs font-bold text-white shadow-[0_8px_20px_-8px_rgba(249,115,22,0.65)] transition hover:-translate-y-0.5 hover:brightness-105 tabular-nums"
             >
               Explore Products ({allProducts.length})
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -842,59 +911,78 @@ export function HomeStorefrontView({
           className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]"
         >
           {/* Verified Sellers */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+          <div className="surface-card rounded-3xl p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-extrabold text-slate-900">
+              <h2 className="font-display text-lg font-extrabold text-brand">
                 Verified Sellers
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate(sellerProfile ? 'seller-hub' : 'seller-register')}
-                className="text-xs font-bold text-brand-orange hover:underline"
+                className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-brand-orange-dark transition hover:bg-orange-100"
               >
                 Become a Seller
               </button>
             </div>
             <ul className="mt-3 divide-y divide-slate-100">
-              {displaySellers.map((s) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    onClick={() => (onOpenShop ? onOpenShop(s.id) : onOpenCategory('all', 'all'))}
-                    className="flex w-full items-center justify-between gap-3 py-3 text-left transition hover:bg-slate-50"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-brand-orange">
-                        <Store className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-xs font-bold text-slate-900">
-                          {s.name}
+              {displaySellers.map((s, idx) => {
+                const avatarTone = [
+                  'from-brand-royal to-brand',
+                  'from-brand-orange to-brand-orange-dark',
+                  'from-emerald-600 to-emerald-700',
+                ][idx % 3];
+                const initials = s.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() || '')
+                  .join('');
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => (onOpenShop ? onOpenShop(s.id) : onOpenCategory('all', 'all'))}
+                      className="group flex w-full items-center justify-between gap-3 rounded-2xl px-2 py-3 text-left transition hover:bg-blue-50/50"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br ${avatarTone} font-display text-xs font-extrabold text-white shadow-xs`}
+                        >
+                          {initials || 'KM'}
                         </span>
-                        <span className="block truncate text-[11px] text-slate-500">
-                          {s.location} · {s.count} {s.count === 1 ? 'listing' : 'listings'}
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-bold text-slate-900 group-hover:text-brand-royal">
+                            {s.name}
+                          </span>
+                          <span className="block truncate text-[11px] text-slate-500">
+                            {s.location} · {s.count} {s.count === 1 ? 'listing' : 'listings'}
+                          </span>
                         </span>
                       </span>
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-slate-300" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
+                      <ChevronRight
+                        className="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-royal"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
           {/* Shopper Reviews (strictly real Firestore reviews — honest empty state) */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
-            <h2 className="font-display text-base font-extrabold text-slate-900">
+          <div className="surface-card rounded-3xl p-5 sm:p-6">
+            <h2 className="font-display text-lg font-extrabold text-brand">
               Shopper Reviews
             </h2>
             {reviews.length === 0 ? (
-              <div className="mt-4 flex flex-col items-center justify-center rounded-xl bg-slate-50 px-4 py-10 text-center">
-                <HeartHandshake className="size-8 text-slate-300" aria-hidden="true" />
-                <p className="mt-2 text-xs font-bold text-slate-700">
+              <div className="mt-4 flex flex-col items-center justify-center rounded-2xl bg-[#f4f7fb] px-4 py-12 text-center">
+                <span className="grid h-14 w-14 place-items-center rounded-full bg-blue-100/80 text-brand-royal">
+                  <HeartHandshake className="size-7" aria-hidden="true" />
+                </span>
+                <p className="mt-3 font-display text-sm font-bold text-slate-800">
                   No verified customer reviews yet
                 </p>
-                <p className="mt-1 max-w-xs text-[11px] text-slate-500">
+                <p className="mt-1 max-w-xs text-xs text-slate-500">
                   Open any product to leave the first rating and review for other shoppers in Uganda.
                 </p>
               </div>
@@ -928,38 +1016,46 @@ export function HomeStorefrontView({
           </div>
         </section>
 
-        {/* Bottom CTA Banner */}
+        {/* Bottom CTA Banner with Ambient Bubbles */}
         <section
           aria-label="Trade across Uganda"
-          className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#073b74] via-[#0e52cc] to-[#f97316] p-6 text-white sm:flex-row sm:items-center sm:px-8"
+          className="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-3xl bg-gradient-to-r from-[#052850] via-[#0e52cc] to-[#f97316] p-7 text-white shadow-[0_18px_40px_-16px_rgba(7,59,116,0.45)] sm:flex-row sm:items-center sm:px-10 sm:py-9"
         >
-          <div>
-            <h2 className="font-display text-lg font-extrabold sm:text-xl">
+          <div
+            aria-hidden="true"
+            className="glass-bubble animate-bubble-slow absolute -right-10 -top-12 h-40 w-40 opacity-40"
+          />
+          <div
+            aria-hidden="true"
+            className="glass-bubble animate-bubble-alt absolute -bottom-10 left-1/3 h-28 w-28 opacity-30"
+          />
+          <div className="relative z-10">
+            <h2 className="font-display text-xl font-extrabold sm:text-2xl">
               Trade Retail or Wholesale Across Uganda
             </h2>
-            <p className="mt-1 text-xs text-white/90 sm:text-sm">
+            <p className="mt-1.5 max-w-lg text-xs text-white/90 sm:text-sm">
               Instant MTN &amp; Airtel Mobile Money support, verified shops, and nationwide delivery.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="relative z-10 flex flex-wrap gap-2.5">
             <button
               type="button"
               onClick={() => onOpenCategory('all', 'all')}
-              className="h-10 rounded-lg bg-brand-orange px-4 text-xs font-bold text-white transition hover:bg-brand-orange-dark"
+              className="h-10 whitespace-nowrap rounded-full bg-brand-orange px-5 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-orange-dark"
             >
               Buy Retail
             </button>
             <button
               type="button"
               onClick={() => onOpenCategory('all', 'wholesale')}
-              className="h-10 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-700"
+              className="h-10 whitespace-nowrap rounded-full bg-emerald-600 px-5 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-500"
             >
               Buy Wholesale
             </button>
             <button
               type="button"
               onClick={() => onNavigate(sellerProfile ? 'seller-hub' : 'seller-register')}
-              className="h-10 rounded-lg bg-white px-4 text-xs font-bold text-brand transition hover:bg-slate-100"
+              className="h-10 whitespace-nowrap rounded-full bg-white px-5 text-xs font-bold text-brand shadow-sm transition hover:-translate-y-0.5 hover:bg-orange-50"
             >
               {sellerProfile ? 'Seller Hub' : 'Become a Seller'}
             </button>
@@ -967,7 +1063,7 @@ export function HomeStorefrontView({
               href={whatsappSupportUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-500 px-4 text-xs font-bold text-white transition hover:bg-emerald-600"
+              className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500 px-5 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-400"
             >
               <MessageCircle className="size-3.5" aria-hidden="true" />
               WhatsApp Support
@@ -976,9 +1072,17 @@ export function HomeStorefrontView({
         </section>
       </div>
 
-      {/* Deep Royal Blue 4-Column Footer */}
-      <footer className="bg-gradient-to-b from-brand-royal to-brand-dark text-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      {/* Deep Royal Blue 4-Column Footer with Soft Glow Bubbles */}
+      <footer className="relative overflow-hidden bg-gradient-to-b from-brand via-brand-dark to-[#031b37] text-white">
+        <div
+          aria-hidden="true"
+          className="glass-bubble animate-bubble-slow absolute -left-16 top-10 h-56 w-56 opacity-15"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-brand-orange/15 blur-3xl"
+        />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {/* Brand info */}
             <div>

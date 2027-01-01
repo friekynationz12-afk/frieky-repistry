@@ -25,5 +25,5 @@ This repository is pre-configured to automatically build and publish to GitHub P
 - Seller Registration, Seller Hub, Product management, Direct MoMo (`0755 576 121`) plans & Voucher code activation
 - Privacy Policy, Terms & Conditions, Delete Account, and PWA installability
 
-### Optional backend API (emails, Ssentezo, Pesapal, MoMo auto-sync)
+### Optional backend API (emails, Ssentezo, MoMo auto-sync)
 GitHub Pages hosts static frontend files only. Whenever you host `server.ts` on Node.js / Cloud Run, add the backend URL under GitHub **Settings → Secrets and variables → Actions → Variables** as **`VITE_API_BASE_URL`** and re-run the deployment workflow.

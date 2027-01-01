@@ -210,7 +210,7 @@ export function AdminPlatformControlsTab({
               Currently running in <strong>GitHub Pages static mode</strong> (no backend URL set).
               Storefront, Firestore orders, promo codes, delivery zones, vouchers, seller hub, and
               admin governance all work directly via Firebase. To enable automated Resend emails,
-              Ssentezo PIN prompts, Pesapal checkout, and MoMo SMS auto-sync on{' '}
+              Ssentezo PIN prompts and MoMo SMS auto-sync on{' '}
               <strong>kisakyemarket.online</strong>, deploy <code className="rounded bg-slate-100 px-1">server.ts</code>{' '}
               to Cloud Run and set repository variable{' '}
               <code className="rounded bg-slate-100 px-1">VITE_API_BASE_URL</code> in GitHub
