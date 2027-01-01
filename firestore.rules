@@ -110,8 +110,61 @@ service cloud.firestore {
         && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['none', 'pending', 'active', 'expired'])
         && (!('subscriptionExpiresAtMs' in data) || (data.subscriptionExpiresAtMs is number && data.subscriptionExpiresAtMs >= 0))
         && (!('lastVoucherCode' in data) || (data.lastVoucherCode is string && data.lastVoucherCode.size() <= 32 && data.lastVoucherCode.matches('^(KDG-[A-Z0-9]{4}-[A-Z0-9]{4})?$')))
+        && (!('featured' in data) || data.featured is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidVariantMap(v) {
+      return v is map
+        && v.keys().hasAll(['label', 'priceDeltaUgx', 'stockQty'])
+        && v.keys().hasOnly(['label', 'priceDeltaUgx', 'stockQty'])
+        && v.label is string && v.label.size() >= 1 && v.label.size() <= 40
+        && v.priceDeltaUgx is number && v.priceDeltaUgx >= -50000000 && v.priceDeltaUgx <= 50000000
+        && v.stockQty is number && v.stockQty >= 0 && v.stockQty <= 100000;
+    }
+
+    function isValidVariantList(arr) {
+      return arr is list && arr.size() <= 12
+        && (arr.size() < 1 || isValidVariantMap(arr[0]))
+        && (arr.size() < 2 || isValidVariantMap(arr[1]))
+        && (arr.size() < 3 || isValidVariantMap(arr[2]));
+    }
+
+    function isValidPromoCodeString(code) {
+      return code is string && code.size() >= 3 && code.size() <= 20 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidPromoCode(data) {
+      return isValidPromoCodeString(data.code)
+        && data.discountType in ['percent', 'fixed', 'free_delivery']
+        && data.discountValue is number && data.discountValue >= 0 && data.discountValue <= 100000000
+        && data.minOrderUgx is number && data.minOrderUgx >= 0 && data.minOrderUgx <= 500000000
+        && data.maxDiscountUgx is number && data.maxDiscountUgx >= 0 && data.maxDiscountUgx <= 500000000
+        && data.active is bool
+        && data.usageLimit is number && data.usageLimit >= 0 && data.usageLimit <= 1000000
+        && data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 1000000
+        && data.expiresAtMs is number && data.expiresAtMs >= 0
+        && data.note is string && data.note.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeliveryZoneMap(z) {
+      return z is map
+        && z.keys().hasAll(['id', 'label', 'districts', 'feeUgx', 'eta', 'active'])
+        && z.keys().hasOnly(['id', 'label', 'districts', 'feeUgx', 'eta', 'active'])
+        && z.id is string && z.id.size() >= 1 && z.id.size() <= 40 && z.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && z.label is string && z.label.size() >= 2 && z.label.size() <= 60
+        && z.districts is string && z.districts.size() <= 200
+        && z.feeUgx is number && z.feeUgx >= 0 && z.feeUgx <= 5000000
+        && z.eta is string && z.eta.size() >= 1 && z.eta.size() <= 60
+        && z.active is bool;
+    }
+
+    function isValidDeliveryZonesList(arr) {
+      return arr is list && arr.size() >= 1 && arr.size() <= 20
+        && isValidDeliveryZoneMap(arr[0]);
     }
 
     function isValidVoucherCode(code) {
@@ -267,6 +320,9 @@ service cloud.firestore {
         && (!('images' in data) || isValidImageList(data.images))
         && data.district is string && data.district.size() >= 2 && data.district.size() <= 60
         && data.active is bool
+        && (!('featured' in data) || data.featured is bool)
+        && (!('variantGroupLabel' in data) || (data.variantGroupLabel is string && data.variantGroupLabel.size() <= 40))
+        && (!('variants' in data) || isValidVariantList(data.variants))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -283,6 +339,9 @@ service cloud.firestore {
         && data.buyerPhone.matches('^(\\+256|0)7[0-9]{8}$')
         && (!('buyerEmail' in data) || (data.buyerEmail is string && data.buyerEmail.size() <= 160 && data.buyerEmail.matches('^([^\\s@]+@[^\\s@]+\\.[^\\s@]+)?$')))
         && data.deliveryAddress is string && data.deliveryAddress.size() >= 4 && data.deliveryAddress.size() <= 200
+        && (!('deliveryZone' in data) || (data.deliveryZone is string && data.deliveryZone.size() <= 80))
+        && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 20 && data.promoCode.matches('^[A-Z0-9]*$')))
+        && (!('discountUgx' in data) || (data.discountUgx is number && data.discountUgx >= 0 && data.discountUgx <= data.subtotalUgx))
         && data.paymentMethod in ['mobile_money', 'cash_on_delivery']
         && data.itemsSummary is string && data.itemsSummary.size() >= 2 && data.itemsSummary.size() <= 1000
         && data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 1000
@@ -290,8 +349,11 @@ service cloud.firestore {
         && (!('sellerIds' in data) || isValidStringList(data.sellerIds, 20))
         && data.subtotalUgx is number && data.subtotalUgx >= 100 && data.subtotalUgx <= 2000000000
         && data.deliveryFeeUgx is number && data.deliveryFeeUgx >= 0 && data.deliveryFeeUgx <= 10000000
-        && data.totalUgx is number && data.totalUgx >= 100 && data.totalUgx <= 2000000000
-        && data.totalUgx == data.subtotalUgx + data.deliveryFeeUgx
+        && data.totalUgx is number && data.totalUgx >= 0 && data.totalUgx <= 2000000000
+        && (
+          ('discountUgx' in data && data.totalUgx == data.subtotalUgx - data.discountUgx + data.deliveryFeeUgx)
+          || (!('discountUgx' in data) && data.totalUgx == data.subtotalUgx + data.deliveryFeeUgx)
+        )
         && data.status in ['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled']
         && data.adminNote is string && data.adminNote.size() <= 400
         && (!('trackingRef' in data) || (data.trackingRef is string && data.trackingRef.size() <= 60))
@@ -353,7 +415,7 @@ service cloud.firestore {
               'shopName', 'shopSlug', 'description', 'sellerType', 'sellingMode',
               'primaryCategory', 'secondaryCategories', 'region', 'district', 'town',
               'fulfillmentOptions', 'dispatchTime', 'nationwideDelivery',
-              'logoUrl', 'coverUrl',
+              'logoUrl', 'coverUrl', 'featured',
               'status', 'reviewNote', 'subscriptionPlan', 'subscriptionStatus',
               'subscriptionExpiresAtMs', 'lastVoucherCode', 'updatedAt'
             ])
@@ -518,7 +580,8 @@ service cloud.firestore {
         && incoming().keys().hasOnly([
           'ownerId', 'sellerShopName', 'title', 'description', 'category',
           'priceUgx', 'compareAtUgx', 'wholesale', 'minOrderQty', 'stockQty',
-          'emoji', 'tone', 'images', 'district', 'active', 'createdAt', 'updatedAt'
+          'emoji', 'tone', 'images', 'district', 'active', 'featured',
+          'variantGroupLabel', 'variants', 'createdAt', 'updatedAt'
         ])
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
@@ -551,7 +614,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'sellerShopName', 'title', 'description', 'category',
               'priceUgx', 'compareAtUgx', 'wholesale', 'minOrderQty', 'stockQty',
-              'emoji', 'tone', 'images', 'district', 'active', 'updatedAt'
+              'emoji', 'tone', 'images', 'district', 'active',
+              'variantGroupLabel', 'variants', 'updatedAt'
             ])
           )
           ||
@@ -586,6 +650,7 @@ service cloud.firestore {
         ])
         && incoming().keys().hasOnly([
           'orderNumber', 'buyerId', 'buyerName', 'buyerPhone', 'buyerEmail', 'deliveryAddress',
+          'deliveryZone', 'promoCode', 'discountUgx',
           'paymentMethod', 'itemsSummary', 'itemCount', 'sellerNames', 'sellerIds',
           'subtotalUgx', 'deliveryFeeUgx', 'totalUgx', 'status', 'adminNote',
           'createdAt', 'updatedAt'
@@ -708,9 +773,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Storefront settings (announcement banner public read; emailNotifications admin-only)
+    // Storefront settings (announcement, deliveryZones, platform public read; emailNotifications admin-only)
     match /settings/{settingId} {
-      allow get: if settingId == 'announcement' || (settingId == 'emailNotifications' && isAdmin());
+      allow get: if settingId in ['announcement', 'deliveryZones', 'platform']
+        || (settingId == 'emailNotifications' && isAdmin());
       allow list: if false;
       allow create, update: if isAdmin() && (
         (
@@ -720,6 +786,34 @@ service cloud.firestore {
           && incoming().enabled is bool
           && incoming().message is string && incoming().message.size() <= 200
           && incoming().tone in ['brand', 'orange', 'emerald']
+          && incoming().updatedAt == request.time
+        )
+        ||
+        (
+          settingId == 'deliveryZones'
+          && incoming().keys().hasAll(['freeThresholdUgx', 'zones', 'updatedAt'])
+          && incoming().keys().hasOnly(['freeThresholdUgx', 'zones', 'updatedAt'])
+          && incoming().freeThresholdUgx is number && incoming().freeThresholdUgx >= 0 && incoming().freeThresholdUgx <= 50000000
+          && isValidDeliveryZonesList(incoming().zones)
+          && incoming().updatedAt == request.time
+        )
+        ||
+        (
+          settingId == 'platform'
+          && incoming().keys().hasAll([
+            'maintenanceMode', 'maintenanceMessage', 'sellerRegistrationOpen',
+            'heroHeadline', 'heroSubheadline', 'supportPhone', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'maintenanceMode', 'maintenanceMessage', 'sellerRegistrationOpen',
+            'heroHeadline', 'heroSubheadline', 'supportPhone', 'updatedAt'
+          ])
+          && incoming().maintenanceMode is bool
+          && incoming().maintenanceMessage is string && incoming().maintenanceMessage.size() <= 300
+          && incoming().sellerRegistrationOpen is bool
+          && incoming().heroHeadline is string && incoming().heroHeadline.size() <= 120
+          && incoming().heroSubheadline is string && incoming().heroSubheadline.size() <= 240
+          && incoming().supportPhone is string && incoming().supportPhone.size() <= 30
           && incoming().updatedAt == request.time
         )
         ||
@@ -745,7 +839,59 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
         )
       );
-      allow delete: if isAdmin() && settingId in ['announcement', 'emailNotifications'];
+      allow delete: if isAdmin() && settingId in ['announcement', 'deliveryZones', 'platform', 'emailNotifications'];
+    }
+
+    // Buyer checkout promo / coupon codes (exact-code get for active codes; admin full CRUD)
+    match /promoCodes/{code} {
+      allow get: if isValidId(code) && isValidPromoCodeString(code) && (
+        isAdmin() || (resource != null && existing().active == true)
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(code)
+        && isValidPromoCodeString(code)
+        && isValidPromoCode(incoming())
+        && incoming().code == code
+        && incoming().keys().hasAll([
+          'code', 'discountType', 'discountValue', 'minOrderUgx', 'maxDiscountUgx',
+          'active', 'usageLimit', 'usedCount', 'expiresAtMs', 'note',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'code', 'discountType', 'discountValue', 'minOrderUgx', 'maxDiscountUgx',
+          'active', 'usageLimit', 'usedCount', 'expiresAtMs', 'note',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(code)
+        && isValidPromoCode(incoming())
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'discountType', 'discountValue', 'minOrderUgx', 'maxDiscountUgx',
+          'active', 'usageLimit', 'usedCount', 'expiresAtMs', 'note', 'updatedAt'
+        ]);
+      allow delete: if isAdmin();
+    }
+
+    // Admin-only append-only governance audit log
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && incoming().keys().hasAll(['action', 'targetType', 'targetLabel', 'adminEmail', 'detail', 'createdAt'])
+        && incoming().keys().hasOnly(['action', 'targetType', 'targetLabel', 'adminEmail', 'detail', 'createdAt'])
+        && incoming().action is string && incoming().action.size() >= 2 && incoming().action.size() <= 80
+        && incoming().targetType is string && incoming().targetType.size() >= 2 && incoming().targetType.size() <= 40
+        && incoming().targetLabel is string && incoming().targetLabel.size() >= 1 && incoming().targetLabel.size() <= 120
+        && incoming().adminEmail is string && incoming().adminEmail.size() >= 5 && incoming().adminEmail.size() <= 160
+        && incoming().detail is string && incoming().detail.size() <= 300
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // Per-user email notification preferences (essential transaction & security alerts cannot be disabled)

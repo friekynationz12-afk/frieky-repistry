@@ -6,6 +6,10 @@ const NORMALIZED_API_BASE = RAW_API_BASE.trim().replace(/\/+$/, '');
  * - On full-stack hosting (Cloud Run / Node server): stays relative (`/api/...`).
  * - On static GitHub Pages: uses `VITE_API_BASE_URL` if configured in GitHub repository Variables.
  */
+export function getApiBaseUrl(): string {
+  return NORMALIZED_API_BASE;
+}
+
 export function apiUrl(path: string): string {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   return NORMALIZED_API_BASE ? `${NORMALIZED_API_BASE}${cleanPath}` : cleanPath;

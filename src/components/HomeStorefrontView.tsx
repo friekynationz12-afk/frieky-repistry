@@ -35,6 +35,7 @@ import { CATEGORIES, getDiscountPercent } from '../data/catalog';
 import type {
   AppView,
   CategorySlug,
+  PlatformConfig,
   Product,
   ProductReview,
   SellerProfile,
@@ -49,12 +50,14 @@ interface HomeStorefrontViewProps {
   reviews: ProductReview[];
   wishlist: string[];
   sellerProfile: SellerProfile | null;
+  platformConfig?: PlatformConfig | null;
   isAdmin: boolean;
   onToggleWishlist: (id: string) => void;
   onAddToCart: (product: Product, qty?: number) => void;
   onBuyNow: (product: Product, qty?: number) => void;
   onSelectProduct: (product: Product) => void;
   onContactSeller: (product: Product) => void;
+  onOpenShop?: (shopKey: string) => void;
   onNavigate: (view: AppView) => void;
   onOpenCategory: (slug: CategorySlug | 'all', mode?: 'all' | 'deals' | 'wholesale') => void;
   onOpenGuide?: (role?: 'buyer' | 'seller') => void;
@@ -80,12 +83,14 @@ export function HomeStorefrontView({
   reviews,
   wishlist,
   sellerProfile,
+  platformConfig,
   isAdmin,
   onToggleWishlist,
   onAddToCart,
   onBuyNow,
   onSelectProduct,
   onContactSeller,
+  onOpenShop,
   onNavigate,
   onOpenCategory,
   onOpenGuide,
@@ -146,21 +151,28 @@ export function HomeStorefrontView({
       return allProducts.slice(0, 8);
     }
     return [...allProducts]
-      .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+      .sort((a, b) => {
+        const featDiff = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+        if (featDiff !== 0) return featDiff;
+        return (b.rating || 0) - (a.rating || 0);
+      })
       .slice(0, 8);
   }, [exploreTab, allProducts, liveProducts]);
 
   // Real active shops (from approved Firestore sellers or active catalog listings)
   const displaySellers = useMemo(() => {
     if (approvedSellers.length > 0) {
-      return approvedSellers.slice(0, 4).map((s) => ({
-        id: s.ownerId,
-        name: s.shopName,
-        location: `${s.district}, ${s.region}`,
-        count: allProducts.filter((p) => p.ownerId === s.ownerId || p.sellerShopName === s.shopName)
-          .length,
-        verified: true,
-      }));
+      return [...approvedSellers]
+        .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+        .slice(0, 4)
+        .map((s) => ({
+          id: s.shopSlug || s.ownerId,
+          name: s.shopName,
+          location: `${s.district}, ${s.region}`,
+          count: allProducts.filter((p) => p.ownerId === s.ownerId || p.sellerShopName === s.shopName)
+            .length,
+          verified: true,
+        }));
     }
     const grouped = new Map<string, { id: string; name: string; location: string; count: number; verified: boolean }>();
     for (const p of allProducts) {
@@ -192,6 +204,16 @@ export function HomeStorefrontView({
   return (
     <div className="bg-[#f4f7fb]">
       <div className="mx-auto max-w-7xl space-y-5 px-4 pt-4 pb-10 sm:px-6 sm:pt-5">
+        {platformConfig?.maintenanceMode && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+            <strong className="font-bold">Maintenance Notice:</strong>{' '}
+            {platformConfig.maintenanceMessage ||
+              'Checkout is temporarily paused for scheduled maintenance. You can keep browsing items.'}
+            {isAdmin && (
+              <span className="ml-2 font-bold text-amber-800">(Admin bypass active)</span>
+            )}
+          </div>
+        )}
         {/* 3-Column Hero Section (Departments | Main Campaign | Sell CTA + Services) */}
         <section
           aria-label="Marketplace hero"
@@ -247,11 +269,12 @@ export function HomeStorefrontView({
                 BUY SMART. SELL MORE. · UGANDA
               </p>
               <h1 className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-tight text-white [text-wrap:balance] sm:text-3xl lg:text-[34px]">
-                Modern tech &amp; everyday essentials across Uganda.
+                {platformConfig?.heroHeadline?.trim() ||
+                  'Modern tech & everyday essentials across Uganda.'}
               </h1>
               <p className="mt-2.5 text-xs leading-relaxed text-white/90 sm:text-sm">
-                Shop verified electronics, fashion, home &amp; wholesale items priced in UGX with
-                MTN MoMo, Airtel Money, and Cash on Delivery.
+                {platformConfig?.heroSubheadline?.trim() ||
+                  'Shop verified electronics, fashion, home & wholesale items priced in UGX with MTN MoMo, Airtel Money, and Cash on Delivery.'}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <button
@@ -837,7 +860,7 @@ export function HomeStorefrontView({
                 <li key={s.id}>
                   <button
                     type="button"
-                    onClick={() => onOpenCategory('all', 'all')}
+                    onClick={() => (onOpenShop ? onOpenShop(s.id) : onOpenCategory('all', 'all'))}
                     className="flex w-full items-center justify-between gap-3 py-3 text-left transition hover:bg-slate-50"
                   >
                     <span className="flex min-w-0 items-center gap-3">

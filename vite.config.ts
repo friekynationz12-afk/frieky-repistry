@@ -65,6 +65,8 @@ export default defineConfig(() => {
             /^\/delete-account(\.html)?$/,
             /^\/terms(\.html)?$/,
             /^\/404(\.html)?$/,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
           ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [

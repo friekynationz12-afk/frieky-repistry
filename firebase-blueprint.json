@@ -102,6 +102,10 @@
           "maxLength": 400,
           "description": "Optional note from verification team."
         },
+        "featured": {
+          "type": "boolean",
+          "description": "Admin-controlled flag highlighting this shop on the storefront."
+        },
         "subscriptionPlan": {
           "type": "string",
           "enum": ["none", "daily", "weekly", "monthly"],
@@ -462,6 +466,20 @@
           "type": "boolean",
           "description": "Whether the product is visible on the storefront."
         },
+        "featured": {
+          "type": "boolean",
+          "description": "Admin-controlled flag spotlighting this listing."
+        },
+        "variantGroupLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Optional option group name (e.g. Storage, Size, Color)."
+        },
+        "variants": {
+          "type": "array",
+          "description": "Optional up to 12 selectable product variants ({label, priceDeltaUgx, stockQty})."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -535,6 +553,23 @@
           "minLength": 4,
           "maxLength": 200,
           "description": "Delivery area, street, or district."
+        },
+        "deliveryZone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Selected Uganda delivery zone name."
+        },
+        "promoCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9]*$",
+          "description": "Optional applied buyer promo code."
+        },
+        "discountUgx": {
+          "type": "number",
+          "description": "Optional promo discount amount in UGX."
         },
         "paymentMethod": {
           "type": "string",
@@ -763,6 +798,87 @@
         "complaintAlerts",
         "updatedAt"
       ]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Buyer checkout discount code managed by admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[A-Z0-9]+$" },
+        "discountType": { "type": "string", "enum": ["percent", "fixed", "free_delivery"] },
+        "discountValue": { "type": "number" },
+        "minOrderUgx": { "type": "number" },
+        "maxDiscountUgx": { "type": "number" },
+        "active": { "type": "boolean" },
+        "usageLimit": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "expiresAtMs": { "type": "number" },
+        "note": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "discountType",
+        "discountValue",
+        "minOrderUgx",
+        "maxDiscountUgx",
+        "active",
+        "usageLimit",
+        "usedCount",
+        "expiresAtMs",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeliveryZonesSettings": {
+      "title": "DeliveryZonesSettings",
+      "description": "Uganda district delivery fees and free-delivery threshold managed by admin.",
+      "type": "object",
+      "properties": {
+        "freeThresholdUgx": { "type": "number" },
+        "zones": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["freeThresholdUgx", "zones", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global marketplace controls (maintenance mode, seller registration gate, hero copy).",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "sellerRegistrationOpen": { "type": "boolean" },
+        "heroHeadline": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "heroSubheadline": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "supportPhone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "maintenanceMode",
+        "maintenanceMessage",
+        "sellerRegistrationOpen",
+        "heroHeadline",
+        "heroSubheadline",
+        "supportPhone",
+        "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Append-only governance log recording administrative actions.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "targetLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "adminEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "detail": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "targetType", "targetLabel", "adminEmail", "detail", "createdAt"]
     }
   },
   "firestore": {
@@ -789,6 +905,22 @@
     "/settings/announcement": {
       "schema": { "$ref": "#/entities/StoreAnnouncement" },
       "description": "Public storefront announcement banner managed solely by admin."
+    },
+    "/settings/deliveryZones": {
+      "schema": { "$ref": "#/entities/DeliveryZonesSettings" },
+      "description": "Public Uganda district delivery fees and free-delivery threshold managed solely by admin."
+    },
+    "/settings/platform": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Public global platform controls (maintenance mode, registration gate, hero copy) managed solely by admin."
+    },
+    "/promoCodes/{code}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Buyer promo/coupon codes managed by admin (exact-code get allowed for active codes)."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Admin-only append-only audit log of governance actions."
     },
     "/vouchers/{code}": {
       "schema": { "$ref": "#/entities/SubscriptionVoucher" },

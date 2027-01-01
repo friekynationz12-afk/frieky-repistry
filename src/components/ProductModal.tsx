@@ -10,11 +10,14 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  Check,
   Heart,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Minus,
   Plus,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Star,
@@ -23,7 +26,7 @@ import {
 } from 'lucide-react';
 import { CATEGORY_MAP, formatUgx, getDiscountPercent, TONE_CLASSES } from '../data/catalog';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import type { Product, ProductReview } from '../types/marketplace';
+import type { Product, ProductReview, ProductVariant } from '../types/marketplace';
 import { PhotoUploader } from './PhotoUploader';
 
 interface ProductModalProps {
@@ -32,9 +35,10 @@ interface ProductModalProps {
   user: User | null;
   wishlisted: boolean;
   onToggleWishlist: (id: string) => void;
-  onAddToCart: (product: Product, qty: number) => void;
-  onBuyNow: (product: Product, qty: number) => void;
+  onAddToCart: (product: Product, qty: number, variant?: ProductVariant) => void;
+  onBuyNow: (product: Product, qty: number, variant?: ProductVariant) => void;
   onContactSeller: (sellerId: string, sellerName: string, productId: string, productTitle: string) => void;
+  onOpenShop?: (shopKey: string) => void;
   onSelectRelated: (product: Product) => void;
   onSignIn: () => Promise<void>;
   onClose: () => void;
@@ -49,12 +53,15 @@ export function ProductModal({
   onAddToCart,
   onBuyNow,
   onContactSeller,
+  onOpenShop,
   onSelectRelated,
   onSignIn,
   onClose,
 }: ProductModalProps) {
   const [qty, setQty] = useState(Math.max(1, product.minOrderQty || 1));
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [revRating, setRevRating] = useState(5);
@@ -63,13 +70,40 @@ export function ProductModal({
   const [submittingRev, setSubmittingRev] = useState(false);
   const [revError, setRevError] = useState('');
 
+  const variants = product.variants?.filter((v) => v && v.label) ?? [];
+  const activeVariant: ProductVariant | undefined = variants[selectedVariantIdx] ?? variants[0];
+  const effectivePrice = Math.max(
+    100,
+    product.priceUgx + (activeVariant?.priceDeltaUgx || 0),
+  );
+  const effectiveStock =
+    activeVariant && typeof activeVariant.stockQty === 'number'
+      ? activeVariant.stockQty
+      : product.stockQty;
+
   const images = product.images?.filter(Boolean) ?? [];
-  const discount = getDiscountPercent(product.priceUgx, product.compareAtUgx);
+  const discount = getDiscountPercent(effectivePrice, product.compareAtUgx);
   const category = CATEGORY_MAP[product.category];
   const gradient = TONE_CLASSES[product.tone] || TONE_CLASSES.sky;
 
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?product=${encodeURIComponent(product.id)}`
+      : `https://kisakyemarket.online/?product=${encodeURIComponent(product.id)}`;
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
   useEffect(() => {
     setActiveImgIdx(0);
+    setSelectedVariantIdx(0);
     setQty(Math.max(1, product.minOrderQty || 1));
     let alive = true;
     const fetchReviews = async () => {
@@ -243,14 +277,45 @@ export function ProductModal({
 
               <div className="mt-3 flex flex-wrap items-baseline gap-2">
                 <span className="text-2xl font-extrabold text-brand tabular-nums">
-                  {formatUgx(product.priceUgx)}
+                  {formatUgx(effectivePrice)}
                 </span>
-                {product.compareAtUgx > product.priceUgx && (
+                {product.compareAtUgx > effectivePrice && (
                   <span className="text-sm text-slate-400 line-through tabular-nums">
                     {formatUgx(product.compareAtUgx)}
                   </span>
                 )}
               </div>
+
+              {variants.length > 0 && (
+                <div className="mt-3.5">
+                  <p className="text-xs font-semibold text-slate-700">
+                    {product.variantGroupLabel || 'Option'}:{' '}
+                    <span className="font-bold text-slate-900">{activeVariant?.label}</span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {variants.map((v, idx) => (
+                      <button
+                        key={`${v.label}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedVariantIdx(idx)}
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                          idx === selectedVariantIdx
+                            ? 'border-brand-royal bg-brand-royal text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        {v.label}
+                        {v.priceDeltaUgx !== 0 && (
+                          <span className="ml-1 opacity-80 tabular-nums">
+                            ({v.priceDeltaUgx > 0 ? '+' : ''}
+                            {Math.round(v.priceDeltaUgx / 1000)}k)
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
                 {product.description || 'Quality product sold on KISAKYE DIGITAL GADGETS with Uganda nationwide delivery.'}
@@ -258,10 +323,21 @@ export function ProductModal({
 
               <div className="mt-4 space-y-2 border-t border-slate-100 pt-3.5 text-xs text-slate-600">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenShop) {
+                        onOpenShop(product.ownerId || product.sellerShopName);
+                        onClose();
+                      }
+                    }}
+                    className="flex items-center gap-2 text-left transition hover:text-brand-royal"
+                  >
                     <Store className="size-4 text-brand" aria-hidden="true" />
-                    <span className="font-semibold text-slate-800">{product.sellerShopName}</span>
-                  </div>
+                    <span className="font-semibold text-slate-800 underline-offset-2 hover:underline">
+                      {product.sellerShopName}
+                    </span>
+                  </button>
                   {product.ownerId && (
                     <button
                       type="button"
@@ -281,9 +357,30 @@ export function ProductModal({
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="size-4 text-emerald-600" aria-hidden="true" />
                   <span>
-                    {product.stockQty > 0 ? `${product.stockQty} units in stock` : 'Out of stock'}
+                    {effectiveStock > 0 ? `${effectiveStock} units in stock` : 'Out of stock'}
                     {product.minOrderQty > 1 ? ` · Min order ${product.minOrderQty}` : ''}
                   </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyShareLink()}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    {copiedLink ? <Check className="size-3.5 text-emerald-600" /> : <Share2 className="size-3.5" />}
+                    {copiedLink ? 'Link copied' : 'Copy link'}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `${product.title} — ${formatUgx(effectivePrice)} on Kisakye Market: ${shareUrl}`,
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="size-3.5" />
+                    Share on WhatsApp
+                  </a>
                 </div>
               </div>
             </div>
@@ -306,7 +403,7 @@ export function ProductModal({
                   <button
                     type="button"
                     aria-label="Increase quantity"
-                    onClick={() => setQty((q) => Math.min(Math.max(1, product.stockQty || 50), q + 1))}
+                    onClick={() => setQty((q) => Math.min(Math.max(1, effectiveStock || 50), q + 1))}
                     className="grid h-8 w-8 place-items-center rounded-lg bg-white text-slate-700 transition hover:bg-slate-50"
                   >
                     <Plus className="size-4" />
@@ -318,14 +415,14 @@ export function ProductModal({
                 <button
                   type="button"
                   onClick={() => {
-                    onAddToCart(product, qty);
+                    onAddToCart(product, qty, activeVariant);
                     onClose();
                   }}
-                  disabled={product.stockQty <= 0}
+                  disabled={effectiveStock <= 0}
                   className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-orange px-4 text-xs font-bold text-white transition hover:bg-brand-orange-dark disabled:opacity-50"
                 >
                   <ShoppingCart className="size-4" />
-                  Add · {formatUgx(product.priceUgx * qty)}
+                  Add · {formatUgx(effectivePrice * qty)}
                 </button>
                 <button
                   type="button"
@@ -338,9 +435,9 @@ export function ProductModal({
               </div>
               <button
                 type="button"
-                disabled={product.stockQty <= 0}
+                disabled={effectiveStock <= 0}
                 onClick={() => {
-                  onBuyNow(product, qty);
+                  onBuyNow(product, qty, activeVariant);
                   onClose();
                 }}
                 className="h-10 w-full rounded-xl bg-brand text-xs font-bold text-white transition hover:bg-brand-light disabled:opacity-50"

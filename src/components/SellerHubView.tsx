@@ -26,6 +26,7 @@ import {
   Minus,
   Package,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Share2,
@@ -69,6 +70,7 @@ import {
   initiateSsentezoDeposit,
 } from '../lib/ssentezo';
 import { normalizeVoucherCode, redeemVoucherAtomic } from '../lib/vouchers';
+import { printOrderReceipt } from '../lib/printReceipt';
 import { VALIDATION_PATTERNS, validateProductForm } from '../lib/validation';
 import { PhotoUploader } from './PhotoUploader';
 import type {
@@ -78,6 +80,7 @@ import type {
   OrderStatus,
   PayoutMethod,
   Product,
+  ProductVariant,
   SellerProfile,
   SellerStatus,
   SellerSubscription,
@@ -186,6 +189,8 @@ export function SellerHubView({
   const [emoji, setEmoji] = useState('📦');
   const [tone, setTone] = useState<CardTone>('sky');
   const [images, setImages] = useState<string[]>([]);
+  const [variantGroupLabel, setVariantGroupLabel] = useState('');
+  const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [active, setActive] = useState(true);
   const [brandingBusy, setBrandingBusy] = useState(false);
 
@@ -562,6 +567,65 @@ export function SellerHubView({
     const progressPct = subscribed ? Math.min(100, Math.max(5, Math.round((daysLeft / planDays) * 100))) : 0;
     const activeOrders = sellerOrders.filter((o) => o.status !== 'cancelled').length;
     const pendingOrders = sellerOrders.filter((o) => o.status === 'pending').length;
+    const realizedOrders = sellerOrders.filter((o) => o.status === 'confirmed' || o.status === 'dispatched' || o.status === 'delivered');
+    const realizedRevenueUgx = realizedOrders.reduce((s, o) => s + (o.subtotalUgx || o.totalUgx || 0), 0);
+    const pendingRevenueUgx = sellerOrders
+      .filter((o) => o.status === 'pending')
+      .reduce((s, o) => s + (o.subtotalUgx || o.totalUgx || 0), 0);
+    const unitsSold = sellerOrders
+      .filter((o) => o.status !== 'cancelled')
+      .reduce((s, o) => s + (o.itemCount || 0), 0);
+    const avgOrderUgx =
+      activeOrders > 0
+        ? Math.round(
+            sellerOrders
+              .filter((o) => o.status !== 'cancelled')
+              .reduce((s, o) => s + (o.totalUgx || 0), 0) / activeOrders,
+          )
+        : 0;
+
+    // Best-selling items estimated from real order summaries
+    const productHits = new Map<string, { title: string; count: number; estRevenue: number }>();
+    for (const p of myProducts) {
+      productHits.set(p.title.toLowerCase(), { title: p.title, count: 0, estRevenue: 0 });
+    }
+    for (const o of sellerOrders) {
+      if (o.status === 'cancelled') continue;
+      const summary = (o.itemsSummary || '').toLowerCase();
+      for (const p of myProducts) {
+        const key = p.title.toLowerCase();
+        if (key && summary.includes(key)) {
+          const entry = productHits.get(key)!;
+          entry.count += 1;
+          entry.estRevenue += p.priceUgx || 0;
+        }
+      }
+    }
+    const topProducts = Array.from(productHits.values())
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    // 6-month revenue trend from real orders
+    const months: { label: string; total: number }[] = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const label = d.toLocaleDateString('en-UG', { month: 'short' });
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const total = sellerOrders
+        .filter((o) => {
+          if (o.status === 'cancelled') return false;
+          const ms = (o.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.();
+          if (!ms) return false;
+          const od = new Date(ms);
+          return od.getFullYear() === y && od.getMonth() === m;
+        })
+        .reduce((s, o) => s + (o.totalUgx || 0), 0);
+      months.push({ label, total });
+    }
+
     return {
       liveCount,
       totalStock,
@@ -572,6 +636,12 @@ export function SellerHubView({
       progressPct,
       activeOrders,
       pendingOrders,
+      realizedRevenueUgx,
+      pendingRevenueUgx,
+      unitsSold,
+      avgOrderUgx,
+      topProducts,
+      months,
     };
   }, [myProducts, subscribed, profile.subscriptionExpiresAtMs, activePlanMeta, sellerOrders]);
 
@@ -610,6 +680,8 @@ export function SellerHubView({
     setEmoji(CATEGORY_MAP[profile.primaryCategory]?.emoji || '📦');
     setTone('sky');
     setImages([]);
+    setVariantGroupLabel('');
+    setVariants([]);
     setActive(true);
     setFormErrors({});
     setShowForm(true);
@@ -632,6 +704,8 @@ export function SellerHubView({
     setEmoji(p.emoji);
     setTone(p.tone);
     setImages(p.images || []);
+    setVariantGroupLabel(p.variantGroupLabel || '');
+    setVariants(Array.isArray(p.variants) ? p.variants.slice(0, 12) : []);
     setActive(p.active);
     setFormErrors({});
     setShowForm(true);
@@ -658,8 +732,17 @@ export function SellerHubView({
       return;
     }
 
+    const cleanedVariants = variants
+      .map((v) => ({
+        label: v.label.trim().slice(0, 40),
+        priceDeltaUgx: Math.round(Number(v.priceDeltaUgx || 0)),
+        stockQty: Math.max(0, Math.min(100000, Math.round(Number(v.stockQty || 0)))),
+      }))
+      .filter((v) => v.label.length > 0)
+      .slice(0, 12);
+
     setSaving(true);
-    const payload = {
+    const payload: Record<string, unknown> = {
       sellerShopName: profile.shopName,
       title: title.trim(),
       description: description.trim(),
@@ -674,6 +757,8 @@ export function SellerHubView({
       images: images.slice(0, 3),
       district: profile.district,
       active,
+      variantGroupLabel: variantGroupLabel.trim().slice(0, 40),
+      variants: cleanedVariants,
     };
 
     try {
@@ -691,12 +776,13 @@ export function SellerHubView({
         });
       }
       setShowForm(false);
-      if (payload.stockQty <= 5) {
+      const savedStockQty = Math.round(Number(stockQty || 0));
+      if (savedStockQty <= 5) {
         void sendSellerAlertEmail({
           event: 'low_stock',
           shopName: profile.shopName,
-          productTitle: payload.title,
-          stockQty: payload.stockQty,
+          productTitle: title.trim(),
+          stockQty: savedStockQty,
         }).catch(() => {});
       }
       onProductsChanged();
@@ -1079,6 +1165,86 @@ export function SellerHubView({
                 {storeStats.pendingOrders > 0 ? `${storeStats.pendingOrders} pending` : 'View orders'}
               </p>
             </button>
+          </div>
+
+          {/* Seller Sales Analytics (Real Firestore orders) */}
+          <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-sm font-bold text-slate-900">
+                  Sales Analytics
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Calculated live from your real orders on Kisakye Market.
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                Avg order: {formatUgx(storeStats.avgOrderUgx)}
+              </span>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-slate-50 p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Confirmed revenue</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-emerald-700 tabular-nums">
+                  {formatUgx(storeStats.realizedRevenueUgx)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Pending order value</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-amber-700 tabular-nums">
+                  {formatUgx(storeStats.pendingRevenueUgx)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Total units ordered</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-brand-royal tabular-nums">
+                  {storeStats.unitsSold}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+              <div>
+                <p className="text-xs font-bold text-slate-700">6-Month Order Volume</p>
+                <div className="mt-3 flex h-28 items-end gap-2">
+                  {storeStats.months.map((m) => {
+                    const max = Math.max(1, ...storeStats.months.map((x) => x.total));
+                    const pct = Math.round((m.total / max) * 100);
+                    return (
+                      <div key={m.label} className="flex flex-1 flex-col items-center gap-1">
+                        <div className="flex h-20 w-full items-end rounded-lg bg-slate-100 p-1">
+                          <div
+                            className="w-full rounded-md bg-brand-royal transition-all"
+                            style={{ height: `${m.total > 0 ? Math.max(8, pct) : 0}%` }}
+                            title={`${m.label}: ${formatUgx(m.total)}`}
+                          />
+                        </div>
+                        <span className="text-[10px] font-semibold text-slate-500">{m.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-bold text-slate-700">Top-Ordered Items</p>
+                {storeStats.topProducts.length === 0 ? (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Share your shop link to start tracking best-sellers.
+                  </p>
+                ) : (
+                  <ul className="mt-2.5 space-y-2">
+                    {storeStats.topProducts.map((tp) => (
+                      <li key={tp.title} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate font-medium text-slate-700">{tp.title}</span>
+                        <span className="shrink-0 font-bold text-brand tabular-nums">
+                          {tp.count} order{tp.count === 1 ? '' : 's'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           </div>
 
           {subscribed && (
@@ -2050,9 +2216,13 @@ export function SellerHubView({
                         ({o.paymentMethod === 'mobile_money' ? 'Mobile Money' : 'Cash on Delivery'})
                       </span>
                     </span>
-                    <span className="text-[11px] text-slate-400">
-                      Status managed by KISAKYE DIGITAL GADGETS admin
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => printOrderReceipt(o)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      <Printer className="size-3.5" /> Print receipt
+                    </button>
                   </div>
                   {o.adminNote && (
                     <p className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900">
@@ -2230,6 +2400,94 @@ export function SellerHubView({
                   placeholder="Condition, dimensions, warranty, bulk pricing…"
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand"
                 />
+              </div>
+
+              {/* Product Variants Builder */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">Variants (optional)</p>
+                    <p className="text-[11px] text-slate-500">
+                      Add sizes, colors, or storage options with price adjustments.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={variants.length >= 12}
+                    onClick={() =>
+                      setVariants((prev) => [
+                        ...prev,
+                        { label: '', priceDeltaUgx: 0, stockQty: Number(stockQty || 5) },
+                      ])
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[11px] font-bold text-brand ring-1 ring-slate-200 hover:bg-slate-100 disabled:opacity-40"
+                  >
+                    <Plus className="size-3.5" /> Add option
+                  </button>
+                </div>
+                {variants.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={variantGroupLabel}
+                      onChange={(e) => setVariantGroupLabel(e.target.value)}
+                      placeholder="Option group name (e.g. Storage, Size, Color)"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs outline-none focus:border-brand"
+                    />
+                    {variants.map((v, idx) => (
+                      <div key={idx} className="grid grid-cols-[1.2fr_0.9fr_0.7fr_auto] items-center gap-1.5">
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={v.label}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row)),
+                            )
+                          }
+                          placeholder="e.g. 256GB"
+                          className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs outline-none focus:border-brand"
+                        />
+                        <input
+                          type="number"
+                          value={v.priceDeltaUgx}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, priceDeltaUgx: Number(e.target.value || 0) } : row,
+                              ),
+                            )
+                          }
+                          placeholder="+UGX"
+                          className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs tabular-nums outline-none focus:border-brand"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={v.stockQty}
+                          onChange={(e) =>
+                            setVariants((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, stockQty: Number(e.target.value || 0) } : row,
+                              ),
+                            )
+                          }
+                          placeholder="Qty"
+                          className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs tabular-nums outline-none focus:border-brand"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setVariants((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label="Remove option"
+                          className="grid h-9 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-1 text-xs font-medium text-slate-700">

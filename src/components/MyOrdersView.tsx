@@ -7,12 +7,14 @@ import {
   Download,
   MessageSquare,
   PackageCheck,
+  Printer,
   ShoppingBag,
   Truck,
   XCircle,
 } from 'lucide-react';
 import { formatUgx, SUBSCRIPTION_PAY_PHONE_DISPLAY } from '../data/catalog';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { printOrderReceipt } from '../lib/printReceipt';
 import type { Order, OrderStatus } from '../types/marketplace';
 import { PageGuideBanner } from './PageGuideBanner';
 
@@ -323,10 +325,17 @@ export function MyOrdersView({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => printOrderReceipt(order)}
+                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-brand transition hover:bg-slate-50"
+                    >
+                      <Printer className="size-3.5" /> Print / PDF
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => downloadOrderReceipt(order)}
                       className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                     >
-                      <Download className="size-3.5" /> Receipt
+                      <Download className="size-3.5" /> .txt
                     </button>
 
                     {firstSellerId && (

@@ -46,7 +46,14 @@ export type AppView =
   | 'seller-register'
   | 'seller-hub'
   | 'email-preferences'
-  | 'admin-dashboard';
+  | 'admin-dashboard'
+  | 'seller-storefront';
+
+export interface ProductVariant {
+  label: string;
+  priceDeltaUgx: number;
+  stockQty: number;
+}
 
 export interface Product {
   id: string;
@@ -67,6 +74,9 @@ export interface Product {
   rating?: number;
   reviewCount?: number;
   active: boolean;
+  featured?: boolean;
+  variantGroupLabel?: string;
+  variants?: ProductVariant[];
   isLiveListing?: boolean;
   createdAt?: unknown;
 }
@@ -88,6 +98,7 @@ export interface SellerProfile {
   nationwideDelivery: boolean;
   status: SellerStatus;
   reviewNote: string;
+  featured?: boolean;
   logoUrl?: string;
   coverUrl?: string;
   subscriptionPlan?: SellerSubscriptionPlan;
@@ -182,6 +193,8 @@ export interface SellerDraft {
 export interface CartItem {
   productId: string;
   quantity: number;
+  variantLabel?: string;
+  priceDeltaUgx?: number;
 }
 
 export type OrderStatus = 'pending' | 'confirmed' | 'dispatched' | 'delivered' | 'cancelled';
@@ -195,6 +208,9 @@ export interface Order {
   buyerPhone: string;
   buyerEmail?: string;
   deliveryAddress: string;
+  deliveryZone?: string;
+  promoCode?: string;
+  discountUgx?: number;
   paymentMethod: OrderPaymentMethod;
   itemsSummary: string;
   itemCount: number;
@@ -263,4 +279,56 @@ export interface AdminEmailSettings {
   suspiciousActivityAlerts: boolean;
   complaintAlerts: boolean;
   updatedAt?: unknown;
+}
+
+export type PromoDiscountType = 'percent' | 'fixed' | 'free_delivery';
+
+export interface PromoCode {
+  code: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minOrderUgx: number;
+  maxDiscountUgx: number;
+  active: boolean;
+  usageLimit: number;
+  usedCount: number;
+  expiresAtMs: number;
+  note: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface DeliveryZone {
+  id: string;
+  label: string;
+  districts: string;
+  feeUgx: number;
+  eta: string;
+  active: boolean;
+}
+
+export interface DeliveryZonesSettings {
+  freeThresholdUgx: number;
+  zones: DeliveryZone[];
+  updatedAt?: unknown;
+}
+
+export interface PlatformConfig {
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  sellerRegistrationOpen: boolean;
+  heroHeadline: string;
+  heroSubheadline: string;
+  supportPhone: string;
+  updatedAt?: unknown;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  targetType: string;
+  targetLabel: string;
+  adminEmail: string;
+  detail: string;
+  createdAt?: unknown;
 }

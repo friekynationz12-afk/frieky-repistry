@@ -29,6 +29,7 @@ import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
 import { SellerHubView } from './components/SellerHubView';
 import { SellerRegistrationView } from './components/SellerRegistrationView';
+import { SellerStorefrontView } from './components/SellerStorefrontView';
 import { WelcomeTourModal } from './components/WelcomeTourModal';
 import {
   CATEGORIES,
@@ -36,6 +37,10 @@ import {
   INITIAL_CATALOG,
   isSellerSubscribed,
 } from './data/catalog';
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  DEFAULT_PLATFORM_CONFIG,
+} from './data/deliveryZones';
 import {
   ADMIN_EMAIL,
   auth,
@@ -50,9 +55,12 @@ import type {
   CartItem,
   CategorySlug,
   ChatMessage,
+  DeliveryZonesSettings,
   Order,
+  PlatformConfig,
   Product,
   ProductReview,
+  ProductVariant,
   SellerProfile,
   SellerSubscription,
   SellerVerification,
@@ -90,7 +98,12 @@ function MarketplaceApp() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatTarget, setChatTarget] = useState<ActiveChatTarget | null>(null);
   const [announcement, setAnnouncement] = useState<StoreAnnouncement | null>(null);
+  const [deliverySettings, setDeliverySettings] =
+    useState<DeliveryZonesSettings>(DEFAULT_DELIVERY_SETTINGS);
+  const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
+  const [activeShopKey, setActiveShopKey] = useState<string | null>(null);
   const prevSubscribedRef = useRef<boolean | null>(null);
+  const deepLinkHandledRef = useRef<boolean>(false);
 
   const isAdmin = Boolean(user?.emailVerified && user.email === ADMIN_EMAIL);
 
@@ -136,7 +149,14 @@ function MarketplaceApp() {
       return;
     }
     const params = new URLSearchParams(window.location.search);
-    if (params.get('pesapal_callback') === '1' || params.get('verifyEmail')) return;
+    if (
+      params.get('pesapal_callback') === '1' ||
+      params.get('verifyEmail') ||
+      params.get('product') ||
+      params.get('shop')
+    ) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       setTourRole('buyer');
       setTourOpen(true);
@@ -217,6 +237,34 @@ function MarketplaceApp() {
       }
     } catch {
       setAnnouncement(null);
+    }
+  }, []);
+
+  const loadDeliverySettings = useCallback(async () => {
+    try {
+      const snap = await getDoc(doc(db, 'settings', 'deliveryZones'));
+      if (snap.exists()) {
+        const data = snap.data() as DeliveryZonesSettings;
+        if (Array.isArray(data.zones) && data.zones.length > 0) {
+          setDeliverySettings(data);
+        }
+      }
+    } catch {
+      // Keep default Uganda delivery zones
+    }
+  }, []);
+
+  const loadPlatformConfig = useCallback(async () => {
+    try {
+      const snap = await getDoc(doc(db, 'settings', 'platform'));
+      if (snap.exists()) {
+        setPlatformConfig({
+          ...DEFAULT_PLATFORM_CONFIG,
+          ...(snap.data() as Partial<PlatformConfig>),
+        });
+      }
+    } catch {
+      // Keep default platform config
     }
   }, []);
 
@@ -337,6 +385,8 @@ function MarketplaceApp() {
     void loadApprovedSellers();
     void loadReviews();
     void loadAnnouncement();
+    void loadDeliverySettings();
+    void loadPlatformConfig();
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -361,6 +411,8 @@ function MarketplaceApp() {
     loadApprovedSellers,
     loadReviews,
     loadAnnouncement,
+    loadDeliverySettings,
+    loadPlatformConfig,
     loadSellerData,
     loadBuyerOrders,
     loadRemoteWishlist,
@@ -451,6 +503,142 @@ function MarketplaceApp() {
     return [...liveProducts, ...INITIAL_CATALOG];
   }, [liveProducts]);
 
+  const updateUrlParam = useCallback((key: 'product' | 'shop', value: string | null) => {
+    try {
+      const url = new URL(window.location.href);
+      if (value) {
+        url.searchParams.set(key, value);
+        if (key === 'product') url.searchParams.delete('shop');
+        if (key === 'shop') url.searchParams.delete('product');
+      } else {
+        url.searchParams.delete(key);
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // Ignore history API errors inside restricted frames
+    }
+  }, []);
+
+  const openProduct = useCallback(
+    (product: Product) => {
+      setSelectedProduct(product);
+      updateUrlParam('product', product.id);
+    },
+    [updateUrlParam],
+  );
+
+  const closeProduct = useCallback(() => {
+    setSelectedProduct(null);
+    updateUrlParam('product', null);
+  }, [updateUrlParam]);
+
+  const openShop = useCallback(
+    (shopKey: string) => {
+      setSelectedProduct(null);
+      setActiveShopKey(shopKey);
+      setView('seller-storefront');
+      updateUrlParam('shop', shopKey);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [updateUrlParam],
+  );
+
+  // Resolve initial ?product= or ?shop= deep links once catalog/live items arrive
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const productParam = params.get('product');
+    const shopParam = params.get('shop');
+    if (!productParam && !shopParam) {
+      deepLinkHandledRef.current = true;
+      return;
+    }
+    if (shopParam) {
+      setActiveShopKey(shopParam);
+      setView('seller-storefront');
+      deepLinkHandledRef.current = true;
+      return;
+    }
+    if (productParam) {
+      const found = allProducts.find((p) => p.id === productParam);
+      if (found) {
+        setSelectedProduct(found);
+        deepLinkHandledRef.current = true;
+      }
+    }
+  }, [allProducts]);
+
+  // Dynamic document title & Schema.org Product JSON-LD for shareable product/shop views
+  useEffect(() => {
+    const defaultTitle = 'Kisakye Market | Buy Smart. Sell More. — Uganda Online Marketplace';
+    const scriptId = 'dynamic-product-ld';
+    const existingScript = document.getElementById(scriptId);
+
+    if (selectedProduct) {
+      document.title = `${selectedProduct.title} — UGX ${selectedProduct.priceUgx.toLocaleString('en-UG')} | Kisakye Market`;
+      const ld = {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: selectedProduct.title,
+        description: selectedProduct.description || selectedProduct.title,
+        image: selectedProduct.images?.length ? selectedProduct.images : undefined,
+        brand: { '@type': 'Brand', name: selectedProduct.sellerShopName },
+        offers: {
+          '@type': 'Offer',
+          url: `https://kisakyemarket.online/?product=${encodeURIComponent(selectedProduct.id)}`,
+          priceCurrency: 'UGX',
+          price: selectedProduct.priceUgx,
+          availability:
+            selectedProduct.stockQty > 0
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/OutOfStock',
+        },
+      };
+      const el = existingScript || document.createElement('script');
+      el.id = scriptId;
+      el.setAttribute('type', 'application/ld+json');
+      el.textContent = JSON.stringify(ld);
+      if (!existingScript) document.head.appendChild(el);
+      return;
+    }
+
+    if (existingScript) existingScript.remove();
+
+    if (view === 'seller-storefront' && activeShopKey) {
+      const norm = activeShopKey.trim().toLowerCase();
+      const matched = approvedSellers.find(
+        (s) =>
+          s.ownerId.toLowerCase() === norm ||
+          (s.shopSlug || '').toLowerCase() === norm ||
+          s.shopName.toLowerCase() === norm,
+      );
+      document.title = `${matched?.shopName || activeShopKey} — Verified Shop | Kisakye Market`;
+      return;
+    }
+
+    document.title = defaultTitle;
+  }, [selectedProduct, view, activeShopKey, approvedSellers]);
+
+  const activeShopMatch = useMemo(() => {
+    if (!activeShopKey) return { profile: null as SellerProfile | null, products: [] as Product[] };
+    const norm = activeShopKey.trim().toLowerCase();
+    const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const profile =
+      approvedSellers.find(
+        (s) =>
+          s.ownerId.toLowerCase() === norm ||
+          (s.shopSlug || '').toLowerCase() === norm ||
+          slugify(s.shopName) === norm ||
+          s.shopName.toLowerCase() === norm,
+      ) || null;
+    const products = allProducts.filter((p) => {
+      if (profile && p.ownerId === profile.ownerId) return true;
+      if (profile && p.sellerShopName.toLowerCase() === profile.shopName.toLowerCase()) return true;
+      return slugify(p.sellerShopName) === norm || p.sellerShopName.toLowerCase() === norm;
+    });
+    return { profile, products };
+  }, [activeShopKey, approvedSellers, allProducts]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allProducts.filter((p) => {
@@ -497,28 +685,62 @@ function MarketplaceApp() {
     });
   };
 
-  const addToCart = (product: Product, qty = 1) => {
+  const addToCart = (product: Product, qty = 1, variant?: ProductVariant) => {
+    const variantLabel = variant?.label || '';
+    const priceDeltaUgx = variant?.priceDeltaUgx || 0;
     setCart((prev) => {
-      const existing = prev.find((i) => i.productId === product.id);
-      if (existing) {
-        return prev.map((i) =>
-          i.productId === product.id ? { ...i, quantity: i.quantity + qty } : i,
-        );
+      const idx = prev.findIndex(
+        (i) => i.productId === product.id && (i.variantLabel || '') === variantLabel,
+      );
+      if (idx >= 0) {
+        return prev.map((i, j) => (j === idx ? { ...i, quantity: i.quantity + qty } : i));
       }
-      return [...prev, { productId: product.id, quantity: qty }];
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          quantity: qty,
+          ...(variantLabel ? { variantLabel, priceDeltaUgx } : {}),
+        },
+      ];
     });
-    showToast(`Added ${product.title} to cart`);
+    showToast(
+      variantLabel
+        ? `Added ${product.title} (${variantLabel}) to cart`
+        : `Added ${product.title} to cart`,
+    );
   };
 
-  const updateCartQty = (productId: string, qty: number) => {
+  const updateCartQty = (productId: string, qty: number, variantLabel?: string) => {
+    const targetVar = variantLabel || '';
     if (qty <= 0) {
-      setCart((prev) => prev.filter((i) => i.productId !== productId));
+      setCart((prev) =>
+        prev.filter(
+          (i) => !(i.productId === productId && (i.variantLabel || '') === targetVar),
+        ),
+      );
       return;
     }
-    setCart((prev) => prev.map((i) => (i.productId === productId ? { ...i, quantity: qty } : i)));
+    setCart((prev) =>
+      prev.map((i) =>
+        i.productId === productId && (i.variantLabel || '') === targetVar
+          ? { ...i, quantity: qty }
+          : i,
+      ),
+    );
+  };
+
+  const removeFromCart = (productId: string, variantLabel?: string) => {
+    const targetVar = variantLabel || '';
+    setCart((prev) =>
+      prev.filter((i) => !(i.productId === productId && (i.variantLabel || '') === targetVar)),
+    );
   };
 
   const navigate = (next: AppView) => {
+    if (next !== 'seller-storefront') {
+      updateUrlParam('shop', null);
+    }
     setView(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -557,8 +779,8 @@ function MarketplaceApp() {
     }
   };
 
-  const handleBuyNow = (prod: Product, q = 1) => {
-    addToCart(prod, q);
+  const handleBuyNow = (prod: Product, q = 1, variant?: ProductVariant) => {
+    addToCart(prod, q, variant);
     navigate('cart');
   };
 
@@ -572,7 +794,7 @@ function MarketplaceApp() {
       });
       navigate('messages');
     } else {
-      setSelectedProduct(prod);
+      openProduct(prod);
     }
   };
 
@@ -603,7 +825,7 @@ function MarketplaceApp() {
         }}
         announcement={announcement}
         products={allProducts}
-        onSelectProduct={setSelectedProduct}
+        onSelectProduct={openProduct}
         cartCount={cartCount}
         wishlistCount={wishlist.length}
         unreadMessages={unreadMessages}
@@ -621,12 +843,14 @@ function MarketplaceApp() {
             reviews={reviews}
             wishlist={wishlist}
             sellerProfile={sellerProfile}
+            platformConfig={platformConfig}
             isAdmin={isAdmin}
             onToggleWishlist={toggleWishlist}
             onAddToCart={addToCart}
             onBuyNow={handleBuyNow}
-            onSelectProduct={setSelectedProduct}
+            onSelectProduct={openProduct}
             onContactSeller={handleContactSellerFromProduct}
+            onOpenShop={openShop}
             onNavigate={navigate}
             onOpenCategory={(slug, mode = 'all') => {
               setActiveCategory(slug);
@@ -634,6 +858,25 @@ function MarketplaceApp() {
               navigate('categories');
             }}
             onOpenGuide={openGuide}
+          />
+        )}
+
+        {view === 'seller-storefront' && activeShopKey && (
+          <SellerStorefrontView
+            shopKey={activeShopKey}
+            sellerProfile={activeShopMatch.profile}
+            products={activeShopMatch.products}
+            wishlist={wishlist}
+            onBack={() => navigate('home')}
+            onToggleWishlist={toggleWishlist}
+            onAddToCart={addToCart}
+            onBuyNow={handleBuyNow}
+            onSelectProduct={openProduct}
+            onContactSeller={handleContactSellerFromProduct}
+            onMessageShop={(sellerId, sellerName) => {
+              setChatTarget({ recipientId: sellerId, recipientName: sellerName });
+              navigate('messages');
+            }}
           />
         )}
 
@@ -738,7 +981,7 @@ function MarketplaceApp() {
                     onAddToCart={(prod) => addToCart(prod, 1)}
                     onBuyNow={handleBuyNow}
                     onContactSeller={handleContactSellerFromProduct}
-                    onSelect={setSelectedProduct}
+                    onSelect={openProduct}
                   />
                 ))}
               </div>
@@ -793,7 +1036,7 @@ function MarketplaceApp() {
                     onAddToCart={(prod) => addToCart(prod, 1)}
                     onBuyNow={handleBuyNow}
                     onContactSeller={handleContactSellerFromProduct}
-                    onSelect={setSelectedProduct}
+                    onSelect={openProduct}
                   />
                 ))}
               </div>
@@ -806,9 +1049,12 @@ function MarketplaceApp() {
             user={user}
             cart={cart}
             products={allProducts}
+            deliverySettings={deliverySettings}
+            platformConfig={platformConfig}
+            isAdmin={isAdmin}
             onSignIn={handleSignIn}
             onUpdateQty={updateCartQty}
-            onRemove={(id) => setCart((prev) => prev.filter((i) => i.productId !== id))}
+            onRemove={removeFromCart}
             onClearCart={() => {
               setCart([]);
               if (user) void loadBuyerOrders(user.uid);
@@ -872,26 +1118,46 @@ function MarketplaceApp() {
           />
         )}
 
-        {view === 'seller-register' && (
-          <SellerRegistrationView
-            user={user}
-            authReady={authReady}
-            onSignIn={handleSignIn}
-            existingProfile={sellerProfile}
-            existingVerification={sellerVerification}
-            initialStep={editInitialStep}
-            onBack={() => navigate(sellerProfile ? 'seller-hub' : 'account')}
-            onSubmitted={(nextProfile, nextVerification) => {
-              setSellerProfile(nextProfile);
-              setSellerVerification(nextVerification);
-              showToast(
-                sellerProfile ? 'Seller profile updated' : 'Seller registration submitted',
-              );
-              navigate('seller-hub');
-            }}
-            onOpenGuide={openGuide}
-          />
-        )}
+        {view === 'seller-register' &&
+          (!sellerProfile && !isAdmin && platformConfig.sellerRegistrationOpen === false ? (
+            <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+              <div className="rounded-3xl bg-white p-8 text-center ring-1 ring-slate-200">
+                <h1 className="font-display text-2xl font-extrabold text-slate-900">
+                  Seller applications paused
+                </h1>
+                <p className="mt-2 text-sm text-slate-600">
+                  New shop registrations are temporarily closed while we review existing applicants.
+                  Please check back soon or contact support on 0755 576 121.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('home')}
+                  className="mt-6 h-10 rounded-xl bg-brand-royal px-5 text-xs font-bold text-white"
+                >
+                  Back to marketplace
+                </button>
+              </div>
+            </div>
+          ) : (
+            <SellerRegistrationView
+              user={user}
+              authReady={authReady}
+              onSignIn={handleSignIn}
+              existingProfile={sellerProfile}
+              existingVerification={sellerVerification}
+              initialStep={editInitialStep}
+              onBack={() => navigate(sellerProfile ? 'seller-hub' : 'account')}
+              onSubmitted={(nextProfile, nextVerification) => {
+                setSellerProfile(nextProfile);
+                setSellerVerification(nextVerification);
+                showToast(
+                  sellerProfile ? 'Seller profile updated' : 'Seller registration submitted',
+                );
+                navigate('seller-hub');
+              }}
+              onOpenGuide={openGuide}
+            />
+          ))}
 
         {view === 'email-preferences' && (
           <EmailPreferencesView
@@ -942,6 +1208,8 @@ function MarketplaceApp() {
               void loadApprovedSellers();
               void loadReviews();
               void loadAnnouncement();
+              void loadDeliverySettings();
+              void loadPlatformConfig();
               if (user) void loadSellerData(user.uid);
             }}
           />
@@ -976,12 +1244,9 @@ function MarketplaceApp() {
           wishlisted={wishlist.includes(selectedProduct.id)}
           onToggleWishlist={toggleWishlist}
           onAddToCart={addToCart}
-          onBuyNow={(prod, q) => {
-            addToCart(prod, q);
-            navigate('cart');
-          }}
+          onBuyNow={handleBuyNow}
           onContactSeller={(sellerId, sellerName, productId, productTitle) => {
-            setSelectedProduct(null);
+            closeProduct();
             setChatTarget({
               recipientId: sellerId,
               recipientName: sellerName,
@@ -990,9 +1255,10 @@ function MarketplaceApp() {
             });
             navigate('messages');
           }}
-          onSelectRelated={(rp) => setSelectedProduct(rp)}
+          onOpenShop={openShop}
+          onSelectRelated={(rp) => openProduct(rp)}
           onSignIn={handleSignIn}
-          onClose={() => setSelectedProduct(null)}
+          onClose={closeProduct}
         />
       )}
 

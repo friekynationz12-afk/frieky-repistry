@@ -31,13 +31,16 @@ import {
   Megaphone,
   Package,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Star,
   Store,
+  Tag,
   Ticket,
   Trash2,
   Truck,
@@ -103,6 +106,12 @@ import {
   deleteVoucherByCode,
   listAllVouchers,
 } from '../lib/vouchers';
+import { logAdminAction } from '../lib/auditLog';
+import { printOrderReceipt } from '../lib/printReceipt';
+import { AdminDeliveryZonesTab } from './admin/AdminDeliveryZonesTab';
+import { AdminExecutiveOverview } from './admin/AdminExecutiveOverview';
+import { AdminPlatformControlsTab } from './admin/AdminPlatformControlsTab';
+import { AdminPromoCodesTab } from './admin/AdminPromoCodesTab';
 import { PhotoUploader } from './PhotoUploader';
 import type {
   AdminEmailSettings,
@@ -128,7 +137,18 @@ interface AdminDashboardViewProps {
   onDataChanged: () => void;
 }
 
-type AdminTab = 'overview' | 'sellers' | 'subscriptions' | 'products' | 'orders' | 'reviews' | 'emails' | 'settings';
+type AdminTab =
+  | 'overview'
+  | 'sellers'
+  | 'subscriptions'
+  | 'products'
+  | 'orders'
+  | 'promos'
+  | 'delivery'
+  | 'reviews'
+  | 'emails'
+  | 'platform'
+  | 'settings';
 
 const ORDER_STATUS_META: Record<OrderStatus, { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'text-amber-700' },
@@ -1471,20 +1491,55 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
     notify(`Exported ${filteredOrders.length} orders to CSV`);
   };
 
+  const exportMarketplaceSnapshot = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      marketplace: 'Kisakye Market (kisakyemarket.online)',
+      counts: {
+        sellers: sellers.length,
+        subscriptions: subscriptions.length,
+        products: products.length,
+        orders: orders.length,
+        reviews: reviews.length,
+        vouchers: vouchers.length,
+      },
+      sellers,
+      subscriptions,
+      products,
+      orders,
+      reviews,
+      vouchers,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kisakye-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    void logAdminAction('Exported full snapshot', 'marketplace', 'JSON Backup', `${orders.length} orders, ${sellers.length} sellers`);
+    notify('Full marketplace JSON snapshot exported.');
+  };
+
   const navItems: { id: AdminTab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'sellers', label: 'Sellers', icon: Store, count: kpis.pendingSellers || undefined },
+    { id: 'overview', label: 'Command Center', icon: LayoutDashboard },
+    { id: 'sellers', label: 'Sellers & Shops', icon: Store, count: kpis.pendingSellers || undefined },
     {
       id: 'subscriptions',
       label: 'Subscriptions',
       icon: CreditCard,
       count: kpis.pendingPayments || undefined,
     },
-    { id: 'products', label: 'Products', icon: Package },
+    { id: 'products', label: 'Catalog', icon: Package },
     { id: 'orders', label: 'Orders', icon: ShoppingBag, count: kpis.pendingOrders || undefined },
+    { id: 'promos', label: 'Promo Codes', icon: Tag },
+    { id: 'delivery', label: 'Delivery Zones', icon: Truck },
     { id: 'reviews', label: 'Reviews', icon: Star, count: reviews.length || undefined },
     { id: 'emails', label: 'Emails', icon: Mail },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'platform', label: 'Governance', icon: SlidersHorizontal },
+    { id: 'settings', label: 'Payments & Banner', icon: Settings },
   ];
 
   if (lockState !== 'unlocked') {
@@ -1612,8 +1667,8 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-7">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <button
             type="button"
@@ -1623,32 +1678,32 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
             <ArrowLeft className="size-3.5" />
             Back to Account
           </button>
-          <h1 className="mt-1 font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
-            Admin Dashboard
+          <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
+            Kisakye Executive Command Center
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            Control sellers, subscriptions (fee number: <strong className="tabular-nums">{SUBSCRIPTION_PAY_PHONE_DISPLAY}</strong>), products, and orders.
+            Full governance over sellers, subscriptions (<strong className="tabular-nums">{SUBSCRIPTION_PAY_PHONE_DISPLAY}</strong>), catalog, promos, delivery zones, and orders.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!staticMode ? (
             <>
-              <span className="hidden items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 sm:inline-flex">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 sm:inline-flex">
                 <ShieldCheck className="size-3.5" />
                 Protected · Auto-locks 15m idle
               </span>
               <button
                 type="button"
                 onClick={() => void handleLockPanel()}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
               >
                 <Lock className="size-3.5" />
                 Lock
               </button>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-900 ring-1 ring-sky-200">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-semibold text-sky-900">
               <ShieldCheck className="size-3.5" />
               GitHub Pages mode · Protected by Firebase Auth
             </span>
@@ -1657,7 +1712,7 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
             type="button"
             onClick={() => void loadAll()}
             disabled={loading}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-royal px-3.5 text-xs font-bold text-white transition hover:bg-brand disabled:opacity-60"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh data
@@ -1674,10 +1729,10 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
-        {/* Sidebar nav */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[240px_1fr]">
+        {/* Executive Dark Navy Sidebar Rail */}
         <aside>
-          <nav className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl bg-white p-2 ring-1 ring-slate-200 lg:flex-col">
+          <nav className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl bg-[#07264a] p-2.5 lg:sticky lg:top-20 lg:flex-col">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -1686,18 +1741,20 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition lg:w-full ${
-                    active ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  className={`flex shrink-0 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition whitespace-nowrap lg:w-full ${
+                    active
+                      ? 'bg-brand-orange text-white'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <span className="flex items-center gap-2">
-                    <Icon className="size-4" />
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="size-4 shrink-0" />
                     {item.label}
                   </span>
                   {item.count !== undefined && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                        active ? 'bg-brand-orange text-white' : 'bg-orange-100 text-brand-orange-dark'
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        active ? 'bg-white/20 text-white' : 'bg-white/15 text-orange-200'
                       }`}
                     >
                       {item.count}
@@ -1716,281 +1773,21 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
               Loading marketplace data…
             </div>
           ) : tab === 'overview' ? (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <KpiCard
-                  label="Total sellers"
-                  value={String(kpis.totalSellers)}
-                  sub={`${kpis.pendingSellers} pending review`}
-                />
-                <KpiCard
-                  label="Active subscriptions"
-                  value={String(kpis.activeSubs)}
-                  sub={`${kpis.pendingPayments} awaiting confirmation`}
-                />
-                <KpiCard
-                  label="Seller products"
-                  value={String(kpis.totalProds)}
-                  sub={`${kpis.liveProds} live on store`}
-                />
-                <KpiCard
-                  label="Customer orders"
-                  value={String(kpis.totalOrders)}
-                  sub={`${kpis.pendingOrders} pending`}
-                />
-                <KpiCard
-                  label="Subscription revenue"
-                  value={formatUgx(kpis.revenueUgx)}
-                  sub={`Sent to ${SUBSCRIPTION_PAY_PHONE_DISPLAY}`}
-                />
-                <KpiCard
-                  label="Orders GMV"
-                  value={formatUgx(kpis.ordersGmvUgx)}
-                  sub="Non-cancelled orders"
-                />
-              </div>
-
-              {/* Analytics Breakdown */}
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                  <h2 className="font-display text-sm font-bold text-slate-900">
-                    Revenue by plan
-                  </h2>
-                  <div className="mt-3 space-y-3 text-xs">
-                    {(['monthly', 'weekly', 'daily'] as const).map((planKey) => {
-                      const entry = analytics.revByPlan[planKey];
-                      const pct = entry.amount > 0 ? Math.max(6, Math.round((entry.amount / analytics.maxPlanRev) * 100)) : 0;
-                      return (
-                        <div key={planKey}>
-                          <div className="flex items-center justify-between font-medium">
-                            <span className="capitalize text-slate-700">
-                              {planKey} <span className="text-slate-400">({entry.count})</span>
-                            </span>
-                            <span className="font-bold text-brand tabular-nums">
-                              {formatUgx(entry.amount)}
-                            </span>
-                          </div>
-                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className={`h-full rounded-full transition-all ${
-                                planKey === 'monthly'
-                                  ? 'bg-brand'
-                                  : planKey === 'weekly'
-                                  ? 'bg-brand-orange'
-                                  : 'bg-emerald-500'
-                              }`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                  <h2 className="font-display text-sm font-bold text-slate-900">
-                    Top categories
-                  </h2>
-                  {analytics.topCategories.length === 0 ? (
-                    <p className="mt-4 text-xs text-slate-500">No seller listings yet.</p>
-                  ) : (
-                    <div className="mt-3 space-y-2.5 text-xs">
-                      {analytics.topCategories.map((c) => {
-                        const pct = Math.max(8, Math.round((c.count / analytics.maxCatCount) * 100));
-                        return (
-                          <div key={c.slug}>
-                            <div className="flex items-center justify-between font-medium">
-                              <span className="truncate text-slate-700">{c.label}</span>
-                              <span className="shrink-0 font-bold text-slate-900 tabular-nums">
-                                {c.count}
-                              </span>
-                            </div>
-                            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                              <div
-                                className="h-full rounded-full bg-brand-orange transition-all"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                  <h2 className="font-display text-sm font-bold text-slate-900">
-                    Order pipeline
-                  </h2>
-                  <div className="mt-3 space-y-2 text-xs">
-                    {(['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] as const).map(
-                      (st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => {
-                            setOrderFilter(st);
-                            setTab('orders');
-                          }}
-                          className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 transition hover:bg-slate-50"
-                        >
-                          <span className={`font-semibold capitalize ${ORDER_STATUS_META[st].color}`}>
-                            {ORDER_STATUS_META[st].label}
-                          </span>
-                          <span className="font-bold text-slate-900 tabular-nums">
-                            {analytics.orderPipeline[st]}
-                          </span>
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-sm font-bold text-slate-900">
-                      Pending sellers
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSellerFilter('pending');
-                        setTab('sellers');
-                      }}
-                      className="text-xs font-semibold text-brand hover:underline"
-                    >
-                      Manage
-                    </button>
-                  </div>
-                  {sellers.filter((s) => s.status === 'pending').length === 0 ? (
-                    <p className="mt-4 text-xs text-slate-500">All applications reviewed.</p>
-                  ) : (
-                    <div className="mt-3 divide-y divide-slate-100">
-                      {sellers
-                        .filter((s) => s.status === 'pending')
-                        .slice(0, 4)
-                        .map((s) => (
-                          <button
-                            key={s.ownerId}
-                            type="button"
-                            onClick={() => {
-                              setTab('sellers');
-                              void inspectSeller(s);
-                            }}
-                            className="flex w-full items-center justify-between py-2.5 text-left text-xs hover:text-brand"
-                          >
-                            <span className="truncate font-semibold text-slate-800">
-                              {s.shopName}
-                            </span>
-                            <span className="shrink-0 text-slate-500">{s.district}</span>
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-sm font-bold text-slate-900">
-                      Pending payments
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubFilter('pending');
-                        setTab('subscriptions');
-                      }}
-                      className="text-xs font-semibold text-brand hover:underline"
-                    >
-                      Manage
-                    </button>
-                  </div>
-                  {subscriptions.filter((s) => s.status === 'pending').length === 0 ? (
-                    <p className="mt-4 text-xs text-slate-500">No pending payments.</p>
-                  ) : (
-                    <div className="mt-3 divide-y divide-slate-100">
-                      {subscriptions
-                        .filter((s) => s.status === 'pending')
-                        .slice(0, 4)
-                        .map((s) => (
-                          <div
-                            key={s.id}
-                            className="flex items-center justify-between gap-2 py-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-slate-800">
-                                {s.sellerShopName}
-                              </p>
-                              <p className="truncate text-slate-500 tabular-nums">
-                                {formatUgx(s.amountUgx)} · {s.paymentRef}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              disabled={busyId === s.id}
-                              onClick={() => void handleSubscriptionDecision(s, 'approve')}
-                              className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
-                            >
-                              Activate
-                            </button>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-sm font-bold text-slate-900">
-                      Pending orders
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOrderFilter('pending');
-                        setTab('orders');
-                      }}
-                      className="text-xs font-semibold text-brand hover:underline"
-                    >
-                      Manage
-                    </button>
-                  </div>
-                  {orders.filter((o) => o.status === 'pending').length === 0 ? (
-                    <p className="mt-4 text-xs text-slate-500">No pending orders.</p>
-                  ) : (
-                    <div className="mt-3 divide-y divide-slate-100">
-                      {orders
-                        .filter((o) => o.status === 'pending')
-                        .slice(0, 4)
-                        .map((o) => (
-                          <button
-                            key={o.id}
-                            type="button"
-                            onClick={() => {
-                              setTab('orders');
-                              setSelectedOrder(o);
-                              setOrderAdminNote(o.adminNote || '');
-                              setOrderTrackingRef(o.trackingRef || '');
-                              setOrderCourierName(o.courierName || '');
-                            }}
-                            className="flex w-full items-center justify-between py-2.5 text-left text-xs hover:text-brand"
-                          >
-                            <span className="truncate font-semibold text-slate-800">
-                              {o.orderNumber} · {o.buyerName}
-                            </span>
-                            <span className="shrink-0 font-semibold text-brand tabular-nums">
-                              {formatUgx(o.totalUgx)}
-                            </span>
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <AdminExecutiveOverview
+              sellers={sellers}
+              subscriptions={subscriptions}
+              products={products}
+              orders={orders}
+              reviews={reviews}
+              onJump={(nextTab) => setTab(nextTab as AdminTab)}
+              onExportSnapshot={exportMarketplaceSnapshot}
+            />
+          ) : tab === 'promos' ? (
+            <AdminPromoCodesTab onFeedback={notify} />
+          ) : tab === 'delivery' ? (
+            <AdminDeliveryZonesTab onFeedback={notify} onChanged={onDataChanged} />
+          ) : tab === 'platform' ? (
+            <AdminPlatformControlsTab onFeedback={notify} onChanged={onDataChanged} />
           ) : tab === 'sellers' ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3011,23 +2808,33 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
                             {ORDER_STATUS_META[selectedOrder.status].label}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          disabled={busyId === selectedOrder.id}
-                          onClick={() => void deleteOrder(selectedOrder)}
-                          aria-label="Delete order"
-                          className={`flex h-9 items-center justify-center rounded-lg transition ${
-                            confirmDeleteId === `order:${selectedOrder.id}`
-                              ? 'bg-rose-600 px-2.5 text-[11px] font-bold text-white'
-                              : 'w-9 text-slate-400 hover:bg-rose-50 hover:text-rose-600'
-                          }`}
-                        >
-                          {confirmDeleteId === `order:${selectedOrder.id}` ? (
-                            'Confirm?'
-                          ) : (
-                            <Trash2 className="size-4" />
-                          )}
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => printOrderReceipt(selectedOrder)}
+                            aria-label="Print order receipt"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                          >
+                            <Printer className="size-3.5" /> Receipt
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === selectedOrder.id}
+                            onClick={() => void deleteOrder(selectedOrder)}
+                            aria-label="Delete order"
+                            className={`flex h-9 items-center justify-center rounded-lg transition ${
+                              confirmDeleteId === `order:${selectedOrder.id}`
+                                ? 'bg-rose-600 px-2.5 text-[11px] font-bold text-white'
+                                : 'w-9 text-slate-400 hover:bg-rose-50 hover:text-rose-600'
+                            }`}
+                          >
+                            {confirmDeleteId === `order:${selectedOrder.id}` ? (
+                              'Confirm?'
+                            ) : (
+                              <Trash2 className="size-4" />
+                            )}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-1.5 rounded-xl bg-slate-50 p-3.5 text-xs text-slate-700">
