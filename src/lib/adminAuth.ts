@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase';
 import { auth } from './firebase';
 
 export interface AdminPasscodeStatus {
@@ -53,7 +54,7 @@ export async function fetchAdminPasscodeStatus(
   unlockToken?: string | null,
 ): Promise<AdminPasscodeStatus> {
   const headers = await getAdminHeaders(unlockToken);
-  const resp = await fetch('/api/admin/passcode/status', {
+  const resp = await fetch(apiUrl('/api/admin/passcode/status'), {
     method: 'GET',
     headers,
   });
@@ -72,7 +73,7 @@ export async function fetchAdminPasscodeStatus(
 
 export async function setupAdminPasscode(passcode: string): Promise<AdminPasscodeUnlockResult> {
   const headers = await getAdminHeaders();
-  const resp = await fetch('/api/admin/passcode/setup', {
+  const resp = await fetch(apiUrl('/api/admin/passcode/setup'), {
     method: 'POST',
     headers,
     body: JSON.stringify({ passcode }),
@@ -92,7 +93,7 @@ export async function setupAdminPasscode(passcode: string): Promise<AdminPasscod
 
 export async function verifyAdminPasscode(passcode: string): Promise<AdminPasscodeUnlockResult> {
   const headers = await getAdminHeaders();
-  const resp = await fetch('/api/admin/passcode/verify', {
+  const resp = await fetch(apiUrl('/api/admin/passcode/verify'), {
     method: 'POST',
     headers,
     body: JSON.stringify({ passcode }),
@@ -114,7 +115,7 @@ export async function lockAdminPasscode(unlockToken?: string | null): Promise<vo
   if (!unlockToken) return;
   try {
     const headers = await getAdminHeaders(unlockToken);
-    await fetch('/api/admin/passcode/lock', {
+    await fetch(apiUrl('/api/admin/passcode/lock'), {
       method: 'POST',
       headers,
       body: JSON.stringify({}),
@@ -128,7 +129,7 @@ export async function fetchAdminSecurityOverview(
   unlockToken: string | null,
 ): Promise<AdminSecurityOverview> {
   const headers = await getAdminHeaders(unlockToken);
-  const resp = await fetch('/api/admin/security-overview', {
+  const resp = await fetch(apiUrl('/api/admin/security-overview'), {
     method: 'GET',
     headers,
   });

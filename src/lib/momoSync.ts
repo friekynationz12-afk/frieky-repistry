@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase';
 import { auth } from './firebase';
 import type { SubscriptionPlan } from '../types/marketplace';
 
@@ -48,7 +49,7 @@ export async function matchIncomingMomo(input: {
     plan: input.plan,
     phone: input.phone.trim(),
   });
-  const resp = await fetch(`/api/momo/match?${qs.toString()}`, {
+  const resp = await fetch(apiUrl(`/api/momo/match?${qs.toString()}`), {
     method: 'GET',
     headers,
   });
@@ -64,7 +65,7 @@ export async function fetchMomoReceipts(
 ): Promise<MomoReceiptsResponse> {
   const headers = await getBearerHeaders();
   if (unlockToken) headers['X-Admin-Unlock'] = unlockToken;
-  const resp = await fetch('/api/momo/receipts', {
+  const resp = await fetch(apiUrl('/api/momo/receipts'), {
     method: 'GET',
     headers,
   });

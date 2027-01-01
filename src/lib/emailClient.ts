@@ -1,4 +1,5 @@
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { apiUrl } from './apiBase';
 import { auth, db } from './firebase';
 import { PasscodeRequiredError } from './adminAuth';
 import type { AdminEmailSettings, NotificationPreferences, SubscriptionPlan } from '../types/marketplace';
@@ -100,13 +101,13 @@ async function handleJsonResponse<T>(resp: Response, fallbackMsg: string): Promi
 
 export async function fetchEmailStatus(): Promise<EmailUserStatus> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/status', { method: 'GET', headers });
+  const resp = await fetch(apiUrl('/api/emails/status'), { method: 'GET', headers });
   return handleJsonResponse<EmailUserStatus>(resp, 'Could not load email verification status.');
 }
 
 export async function sendVerificationEmail(name?: string): Promise<EmailApiResult> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/verification/send', {
+  const resp = await fetch(apiUrl('/api/emails/verification/send'), {
     method: 'POST',
     headers,
     body: JSON.stringify({ name: name || '' }),
@@ -120,7 +121,7 @@ export async function sendWelcomeEmail(input: {
   shopName?: string;
 }): Promise<EmailApiResult> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/welcome', {
+  const resp = await fetch(apiUrl('/api/emails/welcome'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -142,7 +143,7 @@ export async function sendAccountEmailEvent(input: {
   dedupeKey?: string;
 }): Promise<EmailApiResult> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/account-event', {
+  const resp = await fetch(apiUrl('/api/emails/account-event'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -165,7 +166,7 @@ export async function sendOrderPlacedEmail(input: {
   sellerNames: string;
 }): Promise<EmailApiResult> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/order-placed', {
+  const resp = await fetch(apiUrl('/api/emails/order-placed'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -181,7 +182,7 @@ export async function sendSubscriptionEmailEvent(input: {
   paymentRef?: string;
 }): Promise<EmailApiResult> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/subscription-event', {
+  const resp = await fetch(apiUrl('/api/emails/subscription-event'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -219,7 +220,7 @@ export async function sendSellerAlertEmail(
   unlockToken?: string | null,
 ): Promise<EmailApiResult> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/seller-alert', {
+  const resp = await fetch(apiUrl('/api/emails/seller-alert'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -237,7 +238,7 @@ export async function sendSellerStatusEmail(
   unlockToken: string | null,
 ): Promise<EmailApiResult> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/seller-status', {
+  const resp = await fetch(apiUrl('/api/emails/seller-status'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -253,7 +254,7 @@ export async function sendAdminAlertEmail(input: {
   details?: string;
 }): Promise<EmailApiResult> {
   const headers = await authHeaders();
-  const resp = await fetch('/api/emails/admin-alert', {
+  const resp = await fetch(apiUrl('/api/emails/admin-alert'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -263,7 +264,7 @@ export async function sendAdminAlertEmail(input: {
 
 export async function fetchEmailLogs(unlockToken: string | null): Promise<EmailLogsResponse> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/logs', { method: 'GET', headers });
+  const resp = await fetch(apiUrl('/api/emails/logs'), { method: 'GET', headers });
   return handleJsonResponse<EmailLogsResponse>(resp, 'Could not load email delivery logs.');
 }
 
@@ -271,7 +272,7 @@ export async function fetchAdminEmailSettings(
   unlockToken: string | null,
 ): Promise<AdminEmailSettings> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/admin-settings', { method: 'GET', headers });
+  const resp = await fetch(apiUrl('/api/emails/admin-settings'), { method: 'GET', headers });
   return handleJsonResponse<AdminEmailSettings>(resp, 'Could not load admin email settings.');
 }
 
@@ -280,7 +281,7 @@ export async function saveAdminEmailSettingsToServer(
   unlockToken: string | null,
 ): Promise<AdminEmailSettings> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/admin-settings', {
+  const resp = await fetch(apiUrl('/api/emails/admin-settings'), {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -298,7 +299,7 @@ export async function saveAdminEmailSettingsToServer(
 
 export async function sendTestEmail(unlockToken: string | null): Promise<EmailApiResult> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/test', { method: 'POST', headers });
+  const resp = await fetch(apiUrl('/api/emails/test'), { method: 'POST', headers });
   return handleJsonResponse<EmailApiResult>(resp, 'Could not send test email.');
 }
 
@@ -307,7 +308,7 @@ export async function runRenewalReminders(
   unlockToken: string | null,
 ): Promise<{ configured: boolean; sentCount: number; skippedCount: number }> {
   const headers = await authHeaders(unlockToken);
-  const resp = await fetch('/api/emails/renewal-reminders', {
+  const resp = await fetch(apiUrl('/api/emails/renewal-reminders'), {
     method: 'POST',
     headers,
     body: JSON.stringify({ sellers }),

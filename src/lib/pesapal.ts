@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase';
 import { auth } from './firebase';
 import type { SubscriptionPlan } from '../types/marketplace';
 
@@ -49,15 +50,23 @@ async function getBearerHeaders(): Promise<Record<string, string>> {
 }
 
 export async function fetchPesapalConfig(): Promise<PesapalConfig> {
-  const resp = await fetch('/api/pesapal/config');
-  if (!resp.ok) {
+  try {
+    const resp = await fetch(apiUrl('/api/pesapal/config'));
+    if (!resp.ok) {
+      return { configured: false, env: 'live' };
+    }
+    const contentType = resp.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { configured: false, env: 'live' };
+    }
+    const data = (await resp.json().catch(() => ({}))) as { configured?: boolean; env?: string };
+    return {
+      configured: Boolean(data.configured),
+      env: data.env === 'sandbox' ? 'sandbox' : 'live',
+    };
+  } catch {
     return { configured: false, env: 'live' };
   }
-  const data = (await resp.json()) as { configured?: boolean; env?: string };
-  return {
-    configured: Boolean(data.configured),
-    env: data.env === 'sandbox' ? 'sandbox' : 'live',
-  };
 }
 
 export async function submitPesapalOrder(input: {
@@ -66,7 +75,7 @@ export async function submitPesapalOrder(input: {
   sellerShopName: string;
 }): Promise<PesapalOrderResult> {
   const headers = await getBearerHeaders();
-  const resp = await fetch('/api/pesapal/submit-order', {
+  const resp = await fetch(apiUrl('/api/pesapal/submit-order'), {
     method: 'POST',
     headers,
     body: JSON.stringify(input),
@@ -80,7 +89,7 @@ export async function submitPesapalOrder(input: {
 
 export async function checkPesapalStatus(orderTrackingId: string): Promise<PesapalStatusResult> {
   const headers = await getBearerHeaders();
-  const resp = await fetch(`/api/pesapal/status/${encodeURIComponent(orderTrackingId)}`, {
+  const resp = await fetch(apiUrl(`/api/pesapal/status/${encodeURIComponent(orderTrackingId)}`), {
     method: 'GET',
     headers,
   });
@@ -96,7 +105,7 @@ export async function fetchPesapalDiagnostics(
 ): Promise<PesapalDiagnosticsResult> {
   const headers = await getBearerHeaders();
   if (unlockToken) headers['X-Admin-Unlock'] = unlockToken;
-  const resp = await fetch('/api/pesapal/diagnostics', {
+  const resp = await fetch(apiUrl('/api/pesapal/diagnostics'), {
     method: 'GET',
     headers,
   });

@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase';
 import { auth } from './firebase';
 import { PasscodeRequiredError } from './adminAuth';
 import type { Order } from '../types/marketplace';
@@ -53,7 +54,7 @@ export async function sendOrderConfirmationEmail(
   }
 
   const effectiveStatus = statusOverride || order.status;
-  const resp = await fetch('/api/orders/send-confirmation', {
+  const resp = await fetch(apiUrl('/api/orders/send-confirmation'), {
     method: 'POST',
     headers,
     body: JSON.stringify({

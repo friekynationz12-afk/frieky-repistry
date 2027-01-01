@@ -64,6 +64,7 @@ export default defineConfig(() => {
             /^\/privacy-policy(\.html)?$/,
             /^\/delete-account(\.html)?$/,
             /^\/terms(\.html)?$/,
+            /^\/404(\.html)?$/,
           ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
