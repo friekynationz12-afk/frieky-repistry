@@ -248,6 +248,9 @@ export function Header({
         </div>
       </div>
 
+      {/* Slim mobile-only Install App bar */}
+      <PWAInstallButton variant="banner" />
+
       {/* Secondary navigation tab bar */}
       <nav
         aria-label="Storefront navigation"

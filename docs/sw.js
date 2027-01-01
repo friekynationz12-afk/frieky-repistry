@@ -99,7 +99,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "987685fe11f122cd14754de9d697f927"
   }, {
     "url": "index.html",
-    "revision": "926c7501940065dd6bbd303b1559d344"
+    "revision": "04f1e213046ddd6170417602e5979d71"
   }, {
     "url": "favicon.ico",
     "revision": "1da2d905228c0a7bef11756cef8ece1d"
@@ -113,10 +113,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "404.html",
     "revision": "9c58e56dff9dea6e5656a301e105ceac"
   }, {
-    "url": "assets/index-DTCRtIqd.js",
+    "url": "assets/index-D3u7VXi9.css",
     "revision": null
   }, {
-    "url": "assets/index-CPtSSVaY.css",
+    "url": "assets/index-B1OplB6X.js",
     "revision": null
   }, {
     "url": "assets/aistudio/image_ff5a843d.png",
