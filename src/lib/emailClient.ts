@@ -1,5 +1,5 @@
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { apiUrl } from './apiBase';
+import { apiUrl, isStaticFrontendOnly } from './apiBase';
 import { auth, db } from './firebase';
 import { PasscodeRequiredError } from './adminAuth';
 import type { AdminEmailSettings, NotificationPreferences, SubscriptionPlan } from '../types/marketplace';
@@ -100,6 +100,17 @@ async function handleJsonResponse<T>(resp: Response, fallbackMsg: string): Promi
 }
 
 export async function fetchEmailStatus(): Promise<EmailUserStatus> {
+  if (isStaticFrontendOnly()) {
+    const email = auth.currentUser?.email || '';
+    const googleVerified = Boolean(auth.currentUser?.emailVerified);
+    return {
+      configured: false,
+      email,
+      googleVerified,
+      customLinkVerified: false,
+      verified: googleVerified,
+    };
+  }
   const headers = await authHeaders();
   const resp = await fetch(apiUrl('/api/emails/status'), { method: 'GET', headers });
   return handleJsonResponse<EmailUserStatus>(resp, 'Could not load email verification status.');
@@ -120,6 +131,14 @@ export async function sendWelcomeEmail(input: {
   name?: string;
   shopName?: string;
 }): Promise<EmailApiResult> {
+  if (isStaticFrontendOnly()) {
+    return {
+      configured: false,
+      sent: false,
+      skipped: true,
+      message: 'Backend email server is not connected on GitHub Pages.',
+    };
+  }
   const headers = await authHeaders();
   const resp = await fetch(apiUrl('/api/emails/welcome'), {
     method: 'POST',
@@ -142,6 +161,14 @@ export async function sendAccountEmailEvent(input: {
   detail?: string;
   dedupeKey?: string;
 }): Promise<EmailApiResult> {
+  if (isStaticFrontendOnly()) {
+    return {
+      configured: false,
+      sent: false,
+      skipped: true,
+      message: 'Backend email server is not connected on GitHub Pages.',
+    };
+  }
   const headers = await authHeaders();
   const resp = await fetch(apiUrl('/api/emails/account-event'), {
     method: 'POST',
@@ -165,6 +192,14 @@ export async function sendOrderPlacedEmail(input: {
   paymentMethod: 'mobile_money' | 'cash_on_delivery';
   sellerNames: string;
 }): Promise<EmailApiResult> {
+  if (isStaticFrontendOnly()) {
+    return {
+      configured: false,
+      sent: false,
+      skipped: true,
+      message: 'Order saved. Connect a backend API URL to enable automated emails on GitHub Pages.',
+    };
+  }
   const headers = await authHeaders();
   const resp = await fetch(apiUrl('/api/emails/order-placed'), {
     method: 'POST',

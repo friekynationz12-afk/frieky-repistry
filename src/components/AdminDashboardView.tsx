@@ -66,6 +66,7 @@ import {
   verifyAdminPasscode,
   type AdminSecurityOverview,
 } from '../lib/adminAuth';
+import { isStaticFrontendOnly } from '../lib/apiBase';
 import { downloadCsv } from '../lib/csv';
 import { ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -314,7 +315,14 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
     }
   };
 
+  const staticMode = isStaticFrontendOnly();
+
   useEffect(() => {
+    if (staticMode) {
+      setLockError(null);
+      setLockState('unlocked');
+      return;
+    }
     let active = true;
     setLockState('checking');
     fetchAdminPasscodeStatus()
@@ -336,7 +344,7 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
     return () => {
       active = false;
     };
-  }, []);
+  }, [staticMode]);
 
   const runDiagnostics = () => {
     setDiagLoading(true);
@@ -414,25 +422,28 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
   useEffect(() => {
     if (lockState !== 'unlocked') return;
     void loadAll();
+    void loadAdminEmailSettingsDoc()
+      .then((docCfg) => {
+        if (docCfg) {
+          setAdminEmailSettings(docCfg);
+          if (!staticMode) {
+            void saveAdminEmailSettingsToServer(docCfg, unlockToken).catch(() => {});
+          }
+        }
+      })
+      .catch(() => {});
+    if (staticMode) return;
     void fetchSsentezoBalance(unlockToken)
       .then(setWalletBalance)
       .catch(() => setWalletBalance(null));
     loadMomoReceipts();
     loadSecurityOverview();
     loadEmailLogs();
-    void loadAdminEmailSettingsDoc()
-      .then((docCfg) => {
-        if (docCfg) {
-          setAdminEmailSettings(docCfg);
-          void saveAdminEmailSettingsToServer(docCfg, unlockToken).catch(() => {});
-        }
-      })
-      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lockState, unlockToken]);
+  }, [lockState, unlockToken, staticMode]);
 
   useEffect(() => {
-    if (lockState !== 'unlocked') return;
+    if (lockState !== 'unlocked' || staticMode) return;
     if (tab === 'settings') {
       if (!diagResult && !diagLoading) runDiagnostics();
       if (!pesapalDiag && !pesapalDiagLoading) runPesapalDiagnostics();
@@ -441,11 +452,11 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
       loadEmailLogs();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lockState, tab]);
+  }, [lockState, tab, staticMode]);
 
-  // Auto-lock admin dashboard after 15 minutes of inactivity
+  // Auto-lock admin dashboard after 15 minutes of inactivity (when backend passcode lock is active)
   useEffect(() => {
-    if (lockState !== 'unlocked') return;
+    if (lockState !== 'unlocked' || staticMode) return;
     const IDLE_LOCK_MS = 15 * 60 * 1000;
     let timer = window.setTimeout(() => {
       const token = unlockToken;
@@ -472,7 +483,7 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
       window.clearTimeout(timer);
       events.forEach((evt) => window.removeEventListener(evt, resetTimer));
     };
-  }, [lockState, unlockToken]);
+  }, [lockState, unlockToken, staticMode]);
 
   const handlePasscodeSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1621,18 +1632,27 @@ export function AdminDashboardView({ adminUid, onBack, onDataChanged }: AdminDas
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 sm:inline-flex">
-            <ShieldCheck className="size-3.5" />
-            Protected · Auto-locks 15m idle
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleLockPanel()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-          >
-            <Lock className="size-3.5" />
-            Lock
-          </button>
+          {!staticMode ? (
+            <>
+              <span className="hidden items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 sm:inline-flex">
+                <ShieldCheck className="size-3.5" />
+                Protected · Auto-locks 15m idle
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleLockPanel()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              >
+                <Lock className="size-3.5" />
+                Lock
+              </button>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-900 ring-1 ring-sky-200">
+              <ShieldCheck className="size-3.5" />
+              GitHub Pages mode · Protected by Firebase Auth
+            </span>
+          )}
           <button
             type="button"
             onClick={() => void loadAll()}

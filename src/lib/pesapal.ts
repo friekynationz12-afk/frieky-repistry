@@ -1,4 +1,4 @@
-import { apiUrl } from './apiBase';
+import { apiUrl, isStaticFrontendOnly } from './apiBase';
 import { auth } from './firebase';
 import type { SubscriptionPlan } from '../types/marketplace';
 
@@ -50,6 +50,9 @@ async function getBearerHeaders(): Promise<Record<string, string>> {
 }
 
 export async function fetchPesapalConfig(): Promise<PesapalConfig> {
+  if (isStaticFrontendOnly()) {
+    return { configured: false, env: 'live' };
+  }
   try {
     const resp = await fetch(apiUrl('/api/pesapal/config'));
     if (!resp.ok) {

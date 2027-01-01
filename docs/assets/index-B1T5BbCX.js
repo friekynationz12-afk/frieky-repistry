@@ -52708,6 +52708,16 @@ function apiUrl(path) {
 	const cleanPath = path.startsWith("/") ? path : `/${path}`;
 	return NORMALIZED_API_BASE ? `${NORMALIZED_API_BASE}${cleanPath}` : cleanPath;
 }
+/**
+* True when running on static GitHub Pages hosting with no external backend API URL configured.
+* Avoids firing 404/405 requests to `/api/*` endpoints that do not exist on static hosting.
+*/
+function isStaticFrontendOnly() {
+	if (NORMALIZED_API_BASE) return false;
+	if (typeof window === "undefined") return false;
+	const host = window.location.hostname.toLowerCase();
+	return host === "kisakyemarket.online" || host === "www.kisakyemarket.online" || host.endsWith(".github.io");
+}
 // src/lib/adminAuth.ts
 var PasscodeRequiredError = class extends Error {
 	constructor(message = "Admin dashboard is locked. Enter your admin passcode to continue.") {
@@ -52897,6 +52907,17 @@ async function handleJsonResponse(resp, fallbackMsg) {
 	return data;
 }
 async function fetchEmailStatus() {
+	if (isStaticFrontendOnly()) {
+		const email = auth.currentUser?.email || "";
+		const googleVerified = Boolean(auth.currentUser?.emailVerified);
+		return {
+			configured: false,
+			email,
+			googleVerified,
+			customLinkVerified: false,
+			verified: googleVerified
+		};
+	}
 	const headers = await authHeaders();
 	return handleJsonResponse(await fetch(apiUrl("/api/emails/status"), {
 		method: "GET",
@@ -52912,6 +52933,12 @@ async function sendVerificationEmail(name) {
 	}), "Could not send verification email.");
 }
 async function sendWelcomeEmail(input) {
+	if (isStaticFrontendOnly()) return {
+		configured: false,
+		sent: false,
+		skipped: true,
+		message: "Backend email server is not connected on GitHub Pages."
+	};
 	const headers = await authHeaders();
 	return handleJsonResponse(await fetch(apiUrl("/api/emails/welcome"), {
 		method: "POST",
@@ -52920,6 +52947,12 @@ async function sendWelcomeEmail(input) {
 	}), "Could not send welcome email.");
 }
 async function sendAccountEmailEvent(input) {
+	if (isStaticFrontendOnly()) return {
+		configured: false,
+		sent: false,
+		skipped: true,
+		message: "Backend email server is not connected on GitHub Pages."
+	};
 	const headers = await authHeaders();
 	return handleJsonResponse(await fetch(apiUrl("/api/emails/account-event"), {
 		method: "POST",
@@ -52928,6 +52961,12 @@ async function sendAccountEmailEvent(input) {
 	}), "Could not send account notification.");
 }
 async function sendOrderPlacedEmail(input) {
+	if (isStaticFrontendOnly()) return {
+		configured: false,
+		sent: false,
+		skipped: true,
+		message: "Order saved. Connect a backend API URL to enable automated emails on GitHub Pages."
+	};
 	const headers = await authHeaders();
 	return handleJsonResponse(await fetch(apiUrl("/api/emails/order-placed"), {
 		method: "POST",
@@ -53113,6 +53152,10 @@ async function getBearerHeaders$1() {
 	};
 }
 async function fetchPesapalConfig() {
+	if (isStaticFrontendOnly()) return {
+		configured: false,
+		env: "live"
+	};
 	try {
 		const resp = await fetch(apiUrl("/api/pesapal/config"));
 		if (!resp.ok) return {
@@ -53183,6 +53226,7 @@ async function getBearerHeaders() {
 	};
 }
 async function fetchSsentezoConfig() {
+	if (isStaticFrontendOnly()) return { configured: false };
 	try {
 		const resp = await fetch(apiUrl("/api/ssentezo/config"));
 		if (!resp.ok) return { configured: false };
@@ -53865,7 +53909,13 @@ function AdminDashboardView({ adminUid, onBack, onDataChanged }) {
 			setLoading(false);
 		}
 	};
+	const staticMode = isStaticFrontendOnly();
 	import_react.useEffect(() => {
+		if (staticMode) {
+			setLockError(null);
+			setLockState("unlocked");
+			return;
+		}
 		let active = true;
 		setLockState("checking");
 		fetchAdminPasscodeStatus().then((status) => {
@@ -53881,7 +53931,7 @@ function AdminDashboardView({ adminUid, onBack, onDataChanged }) {
 		return () => {
 			active = false;
 		};
-	}, []);
+	}, [staticMode]);
 	const runDiagnostics = () => {
 		setDiagLoading(true);
 		fetchSsentezoDiagnostics(unlockToken).then(setDiagResult).catch((err) => {
@@ -53938,27 +53988,36 @@ function AdminDashboardView({ adminUid, onBack, onDataChanged }) {
 	import_react.useEffect(() => {
 		if (lockState !== "unlocked") return;
 		loadAll();
+		loadAdminEmailSettingsDoc().then((docCfg) => {
+			if (docCfg) {
+				setAdminEmailSettings(docCfg);
+				if (!staticMode) saveAdminEmailSettingsToServer(docCfg, unlockToken).catch(() => {});
+			}
+		}).catch(() => {});
+		if (staticMode) return;
 		fetchSsentezoBalance(unlockToken).then(setWalletBalance).catch(() => setWalletBalance(null));
 		loadMomoReceipts();
 		loadSecurityOverview();
 		loadEmailLogs();
-		loadAdminEmailSettingsDoc().then((docCfg) => {
-			if (docCfg) {
-				setAdminEmailSettings(docCfg);
-				saveAdminEmailSettingsToServer(docCfg, unlockToken).catch(() => {});
-			}
-		}).catch(() => {});
-	}, [lockState, unlockToken]);
+	}, [
+		lockState,
+		unlockToken,
+		staticMode
+	]);
 	import_react.useEffect(() => {
-		if (lockState !== "unlocked") return;
+		if (lockState !== "unlocked" || staticMode) return;
 		if (tab === "settings") {
 			if (!diagResult && !diagLoading) runDiagnostics();
 			if (!pesapalDiag && !pesapalDiagLoading) runPesapalDiagnostics();
 			loadSecurityOverview();
 		} else if (tab === "emails") loadEmailLogs();
-	}, [lockState, tab]);
+	}, [
+		lockState,
+		tab,
+		staticMode
+	]);
 	import_react.useEffect(() => {
-		if (lockState !== "unlocked") return;
+		if (lockState !== "unlocked" || staticMode) return;
 		const IDLE_LOCK_MS = 9e5;
 		let timer = window.setTimeout(() => {
 			const token = unlockToken;
@@ -53988,7 +54047,11 @@ function AdminDashboardView({ adminUid, onBack, onDataChanged }) {
 			window.clearTimeout(timer);
 			events.forEach((evt) => window.removeEventListener(evt, resetTimer));
 		};
-	}, [lockState, unlockToken]);
+	}, [
+		lockState,
+		unlockToken,
+		staticMode
+	]);
 	const handlePasscodeSubmit = async (e) => {
 		e.preventDefault();
 		setLockError(null);
@@ -55043,25 +55106,24 @@ function AdminDashboardView({ adminUid, onBack, onDataChanged }) {
 					})
 				] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex flex-wrap items-center gap-2",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-							className: "hidden items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 sm:inline-flex",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "size-3.5" }), "Protected · Auto-locks 15m idle"]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => void handleLockPanel(),
-							className: "inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "size-3.5" }), "Lock"]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => void loadAll(),
-							disabled: loading,
-							className: "inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `size-3.5 ${loading ? "animate-spin" : ""}` }), "Refresh data"]
-						})
-					]
+					children: [!staticMode ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "hidden items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 sm:inline-flex",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "size-3.5" }), "Protected · Auto-locks 15m idle"]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => void handleLockPanel(),
+						className: "inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "size-3.5" }), "Lock"]
+					})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-900 ring-1 ring-sky-200",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "size-3.5" }), "GitHub Pages mode · Protected by Firebase Auth"]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => void loadAll(),
+						disabled: loading,
+						className: "inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `size-3.5 ${loading ? "animate-spin" : ""}` }), "Refresh data"]
+					})]
 				})]
 			}),
 			feedback && /* @__PURE__ */ import_jsx_runtime.jsx("div", {

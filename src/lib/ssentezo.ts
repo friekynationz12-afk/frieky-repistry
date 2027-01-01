@@ -1,4 +1,4 @@
-import { apiUrl } from './apiBase';
+import { apiUrl, isStaticFrontendOnly } from './apiBase';
 import { auth } from './firebase';
 import type { SubscriptionPlan } from '../types/marketplace';
 
@@ -53,6 +53,9 @@ async function getBearerHeaders(): Promise<Record<string, string>> {
 }
 
 export async function fetchSsentezoConfig(): Promise<{ configured: boolean }> {
+  if (isStaticFrontendOnly()) {
+    return { configured: false };
+  }
   try {
     const resp = await fetch(apiUrl('/api/ssentezo/config'));
     if (!resp.ok) {
